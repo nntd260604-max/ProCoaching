@@ -70,9 +70,8 @@ export function formatTelegramHtmlMessage(lead: ValidatedLead, timestampVN: stri
   return lines.join('\n');
 }
 
-async function sendTelegramNotification(
-  lead: ValidatedLead,
-  timestampVN: string,
+export async function sendRawTelegramHtml(
+  htmlText: string,
 ): Promise<'sent' | 'skipped' | 'failed'> {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
@@ -87,7 +86,7 @@ async function sendTelegramNotification(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: formatTelegramHtmlMessage(lead, timestampVN),
+        text: htmlText,
         parse_mode: 'HTML',
         disable_web_page_preview: true,
       }),
@@ -97,6 +96,13 @@ async function sendTelegramNotification(
   } catch {
     return 'failed';
   }
+}
+
+async function sendTelegramNotification(
+  lead: ValidatedLead,
+  timestampVN: string,
+): Promise<'sent' | 'skipped' | 'failed'> {
+  return sendRawTelegramHtml(formatTelegramHtmlMessage(lead, timestampVN));
 }
 
 async function sendGoogleSheetsWebhook(

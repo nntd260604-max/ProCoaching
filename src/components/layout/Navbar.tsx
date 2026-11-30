@@ -19,6 +19,7 @@ export function Navbar() {
     { href: '/', label: 'Trang chủ' },
     { href: '/dan-van-phong', label: 'Dân Văn Phòng' },
     { href: '/sinh-vien', label: 'Sinh Viên (-20%)' },
+    { href: '/dat-lich', label: 'Đặt lịch 90p' },
   ];
 
   return (

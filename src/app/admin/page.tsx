@@ -4,7 +4,13 @@ import { redirect } from 'next/navigation';
 import { getAdminSession } from '@/lib/admin-auth';
 import { isDatabaseConfigured } from '@/db';
 import { listLeadsFromDb } from '@/db/leads-repository';
+import {
+  listClientsWithDetails,
+  listSessionsWithClients,
+  listTrialBookingsFromDb,
+} from '@/db/operations-repository';
 import { isTurnstileConfigured, isUpstashConfigured } from '@/lib/security';
+import { getVietQrConfig } from '@/lib/vietqr';
 import {
   AdminLeadsDashboard,
   SerializedLead,
@@ -13,7 +19,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Quản Trị Khách Hàng',
+  title: 'Trung Tâm Điều Hành CRM',
   robots: { index: false, follow: false },
 };
 
@@ -24,9 +30,19 @@ export default async function AdminPage() {
   }
 
   const dbConfigured = isDatabaseConfigured();
-  const listRes = dbConfigured
-    ? await listLeadsFromDb(200)
-    : { ok: false, rows: [], needsBootstrap: false, error: null };
+  const [listRes, clientsRes, sessionsRes, trialsRes] = dbConfigured
+    ? await Promise.all([
+        listLeadsFromDb(200),
+        listClientsWithDetails(),
+        listSessionsWithClients(),
+        listTrialBookingsFromDb(),
+      ])
+    : [
+        { ok: false, rows: [], needsBootstrap: false, error: null },
+        { ok: false, clients: [] },
+        [],
+        [],
+      ];
 
   const serializedLeads: SerializedLead[] = listRes.rows.map((r) => ({
     id: r.id,
@@ -48,6 +64,9 @@ export default async function AdminPage() {
     <AdminLeadsDashboard
       adminEmail={session.email}
       initialLeads={serializedLeads}
+      initialClients={clientsRes.clients || []}
+      initialSessions={sessionsRes}
+      initialTrialBookings={trialsRes}
       initialNeedsBootstrap={Boolean(listRes.needsBootstrap)}
       initialDbError={listRes.ok ? null : listRes.error || null}
       systemStatus={{
@@ -56,6 +75,8 @@ export default async function AdminPage() {
         googleSheets: Boolean(process.env.GOOGLE_SHEET_WEBHOOK_URL),
         upstashRedis: isUpstashConfigured(),
         turnstile: isTurnstileConfigured(),
+        vietQr: getVietQrConfig().configured,
+        paymentWebhook: Boolean(process.env.PAYMENT_WEBHOOK_SECRET?.trim()),
       }}
     />
   );

@@ -20,11 +20,39 @@ export const LEAD_STATUSES = [
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+export const ENROLLMENT_STATUSES = [
+  'pending_payment',
+  'active',
+  'completed',
+  'expired',
+] as const;
+
+export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
+
+export const SESSION_STATUSES = [
+  'scheduled',
+  'done',
+  'no_show',
+  'rescheduled',
+  'cancelled',
+] as const;
+
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+export const TRIAL_BOOKING_STATUSES = [
+  'pending',
+  'confirmed',
+  'completed',
+  'cancelled',
+] as const;
+
+export type TrialBookingStatus = (typeof TRIAL_BOOKING_STATUSES)[number];
+
 /**
- * 1. Bảng Gói Huấn Luyện (Gói Cừu Non, Gói Sư Tử) — dùng chung cho Landing, Booking & VietQR
+ * 1. Bảng Gói Huấn Luyện (Gói Cừu Non, Gói Sư Tử)
  */
 export const packages = pgTable('packages', {
-  id: text('id').primaryKey(), // 'goi-cuu-non' | 'goi-su-tu'
+  id: text('id').primaryKey(),
   name: text('name').notNull(),
   sessionsTotal: integer('sessions_total').notNull(),
   daysPerWeek: integer('days_per_week').notNull(),
@@ -44,7 +72,7 @@ export const leads = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     fullName: text('full_name').notNull(),
     phone: text('phone').notNull(),
-    segment: text('segment').notNull(), // 'office' | 'student'
+    segment: text('segment').notNull(),
     selectedPackageId: text('selected_package_id').notNull().default('goi-cuu-non'),
     diagnosticSummary: text('diagnostic_summary').notNull().default(''),
     goalNote: text('goal_note').notNull().default(''),
@@ -53,7 +81,7 @@ export const leads = pgTable(
     utmMedium: text('utm_medium').notNull().default(''),
     utmCampaign: text('utm_campaign').notNull().default(''),
     consentGiven: boolean('consent_given').notNull().default(true),
-    status: text('status').notNull().default('new'), // LeadStatus
+    status: text('status').notNull().default('new'),
     coachNote: text('coach_note').notNull().default(''),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -66,7 +94,7 @@ export const leads = pgTable(
 );
 
 /**
- * 3. Bảng Học Viên Chính Thức (Chuẩn bị sẵn cho Giai đoạn P2)
+ * 3. Bảng Học Viên Chính Thức (P2.1)
  */
 export const clients = pgTable(
   'clients',
@@ -84,7 +112,7 @@ export const clients = pgTable(
 );
 
 /**
- * 4. Bảng Đăng Ký Gói Tập (Enrollment & Đếm buổi còn lại — Chuẩn bị sẵn cho P2)
+ * 4. Bảng Đăng Ký Gói Tập & Đếm Số Buổi (P2.2)
  */
 export const enrollments = pgTable('enrollments', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -97,29 +125,33 @@ export const enrollments = pgTable('enrollments', {
   sessionsTotal: integer('sessions_total').notNull(),
   sessionsUsed: integer('sessions_used').notNull().default(0),
   pricePaidVnd: integer('price_paid_vnd').notNull(),
-  status: text('status').notNull().default('pending_payment'), // 'pending_payment' | 'active' | 'completed' | 'expired'
+  status: text('status').notNull().default('pending_payment'),
   startDate: date('start_date'),
   expiresAt: date('expires_at'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
- * 5. Bảng Buổi Tập (Lịch hẹn & Điểm danh — Chuẩn bị sẵn cho P2)
+ * 5. Bảng Buổi Tập 90 Phút & Điểm Danh Học Viên (P2.4)
  */
-export const trainingSessions = pgTable('training_sessions', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  enrollmentId: uuid('enrollment_id')
-    .notNull()
-    .references(() => enrollments.id, { onDelete: 'cascade' }),
-  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
-  durationMinutes: integer('duration_minutes').notNull().default(90),
-  status: text('status').notNull().default('scheduled'), // 'scheduled' | 'done' | 'no_show' | 'rescheduled' | 'cancelled'
-  coachNote: text('coach_note').notNull().default(''),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const trainingSessions = pgTable(
+  'training_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    enrollmentId: uuid('enrollment_id')
+      .notNull()
+      .references(() => enrollments.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    durationMinutes: integer('duration_minutes').notNull().default(90),
+    status: text('status').notNull().default('scheduled'),
+    coachNote: text('coach_note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('training_sessions_starts_at_idx').on(table.startsAt)],
+);
 
 /**
- * 6. Bảng Thanh Toán VietQR (Chuẩn bị sẵn cho P2)
+ * 6. Bảng Thanh Toán VietQR (P2.5)
  */
 export const payments = pgTable('payments', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -128,13 +160,44 @@ export const payments = pgTable('payments', {
     .references(() => enrollments.id, { onDelete: 'cascade' }),
   amountVnd: integer('amount_vnd').notNull(),
   transferCode: text('transfer_code').notNull().unique(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'confirmed'
+  status: text('status').notNull().default('pending'),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
- * 7. Bảng Nhật Ký Tiến Độ Học Viên (Chuẩn bị sẵn cho P3)
+ * 7. Bảng Đặt Lịch Tư Vấn / Tập Thử Trực Tuyến từ Khách Mới (P2.3)
+ */
+export const trialBookings = pgTable(
+  'trial_bookings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    fullName: text('full_name').notNull(),
+    phone: text('phone').notNull(),
+    segment: text('segment').notNull().default('office'),
+    selectedPackageId: text('selected_package_id').notNull().default('goi-cuu-non'),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    durationMinutes: integer('duration_minutes').notNull().default(90),
+    status: text('status').notNull().default('pending'),
+    note: text('note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('trial_bookings_starts_at_idx').on(table.startsAt)],
+);
+
+/**
+ * 8. Bảng Khung Giờ Làm Việc Mở Của Coach (P2.3)
+ */
+export const coachAvailability = pgTable('coach_availability', {
+  dayOfWeek: integer('day_of_week').primaryKey(), // 0 (CN) -> 6 (T7)
+  isOpen: boolean('is_open').notNull().default(true),
+  startHour: integer('start_hour').notNull().default(6), // 06:00
+  endHour: integer('end_hour').notNull().default(21), // 21:00
+});
+
+/**
+ * 9. Bảng Nhật Ký Tiến Độ Học Viên (Chuẩn bị sẵn cho P3)
  */
 export const progressLogs = pgTable('progress_logs', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -150,5 +213,9 @@ export const progressLogs = pgTable('progress_logs', {
 });
 
 export type LeadRow = typeof leads.$inferSelect;
-export type NewLeadRow = typeof leads.$inferInsert;
-export type PackageRow = typeof packages.$inferSelect;
+export type ClientRow = typeof clients.$inferSelect;
+export type EnrollmentRow = typeof enrollments.$inferSelect;
+export type TrainingSessionRow = typeof trainingSessions.$inferSelect;
+export type PaymentRow = typeof payments.$inferSelect;
+export type TrialBookingRow = typeof trialBookings.$inferSelect;
+export type CoachAvailabilityRow = typeof coachAvailability.$inferSelect;
