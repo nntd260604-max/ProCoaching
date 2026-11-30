@@ -1,0 +1,130 @@
+'use client';
+
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, RotateCcw } from 'lucide-react';
+import { POSTURE_QUIZ_QUESTIONS } from '@/data/office-funnel';
+import { evaluatePostureQuiz } from '@/lib/fitness-math';
+import { useFunnel } from '@/context/FunnelContext';
+import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
+
+export function PostureQuiz() {
+  const { attachDiagnosticAndScroll } = useFunnel();
+  const [stepIdx, setStepIdx] = useState(0);
+  const [answers, setAnswers] = useState<number[]>([]);
+
+  const total = POSTURE_QUIZ_QUESTIONS.length;
+  const isFinished = answers.length === total;
+
+  const handleSelect = (optionIndex: number) => {
+    const next = [...answers, optionIndex];
+    setAnswers(next);
+    if (stepIdx < total - 1) {
+      setStepIdx((s) => s + 1);
+    }
+  };
+
+  const handleReset = () => {
+    setAnswers([]);
+    setStepIdx(0);
+  };
+
+  const evaluation = isFinished
+    ? evaluatePostureQuiz(
+        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx]].score),
+        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx]].tag),
+      )
+    : null;
+
+  const currentQuestion = POSTURE_QUIZ_QUESTIONS[stepIdx];
+
+  return (
+    <Scroll3DSection id="test-tu-the" className="py-16 md:py-24 px-4 sm:px-6">
+      <div className="max-w-3xl mx-auto">
+        <Tilt3DCard
+          intensity={6}
+          className="rounded-[2.25rem] bg-slate-950 text-white p-6 sm:p-10 border border-slate-800 shadow-2xl"
+        >
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
+              Test Tư Thế Văn Phòng 30s
+            </span>
+            {answers.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Làm lại
+              </button>
+            ) : (
+              <span className="font-mono text-xs text-slate-400">
+                {stepIdx + 1} / {total}
+              </span>
+            )}
+          </div>
+
+          <AnimatePresence mode="wait">
+            {!isFinished ? (
+              <motion.div
+                key={currentQuestion.id}
+                initial={{ opacity: 0, rotateX: 14, y: 18 }}
+                animate={{ opacity: 1, rotateX: 0, y: 0 }}
+                exit={{ opacity: 0, rotateX: -14, y: -18 }}
+                transition={{ duration: 0.25 }}
+                className="space-y-5"
+              >
+                <h3 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                  {currentQuestion.question}
+                </h3>
+
+                <div className="grid grid-cols-1 gap-2.5">
+                  {currentQuestion.options.map((opt, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSelect(idx)}
+                      className="text-left p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400 text-sm text-slate-200 hover:text-white transition-all cursor-pointer"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            ) : evaluation ? (
+              <motion.div
+                key="result"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="space-y-5"
+              >
+                <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                  {evaluation.badgeLabel}
+                </span>
+                <h3 className="text-2xl font-extrabold text-white">{evaluation.headline}</h3>
+                <p className="text-sm text-slate-300 leading-relaxed">{evaluation.explanation}</p>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    attachDiagnosticAndScroll({
+                      type: 'posture',
+                      summary: evaluation.summaryForPt,
+                      recommendedPackageId: 'goi-cuu-non',
+                      recommendedMode: 'offline-1on1',
+                      audience: 'office',
+                    })
+                  }
+                  className="w-full py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  Đính Kèm Kết Quả & Đặt Lịch Tập Cùng Thành Đạt
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </Tilt3DCard>
+      </div>
+    </Scroll3DSection>
+  );
+}
