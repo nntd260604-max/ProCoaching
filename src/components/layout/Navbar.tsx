@@ -7,9 +7,13 @@ import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { PT_PROFILE } from '@/data/pt-profile';
 
+const FUNNEL_PATHS = new Set(['/', '/dan-van-phong', '/sinh-vien']);
+
 export function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const ctaHref = FUNNEL_PATHS.has(pathname) ? '#dang-ky-tu-van' : '/#dang-ky-tu-van';
 
   const navLinks = [
     { href: '/', label: 'Trang chủ' },
@@ -60,19 +64,19 @@ export function Navbar() {
         </nav>
 
         <div className="hidden md:flex items-center gap-2.5">
-          <a
-            href="#dang-ky-tu-van"
+          <Link
+            href={ctaHref}
             className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
           >
             Đăng Ký 1:1
-          </a>
+          </Link>
         </div>
 
         <button
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
           className="md:hidden p-2 rounded-full border border-slate-200 text-slate-800"
-          aria-label="Menu"
+          aria-label="Mở menu điều hướng"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -92,13 +96,13 @@ export function Navbar() {
               {item.label}
             </Link>
           ))}
-          <a
-            href="#dang-ky-tu-van"
+          <Link
+            href={ctaHref}
             onClick={() => setMobileOpen(false)}
             className="block text-center mt-2 py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold"
           >
             Đăng Ký Tập 1:1
-          </a>
+          </Link>
         </div>
       ) : null}
     </header>

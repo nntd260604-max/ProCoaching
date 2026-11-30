@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: 'Dành Cho Sinh Viên (-20%) — Chỉ Từ 76.000đ/Buổi 90 Phút',
   description:
     'ProCoaching — Ưu đãi giảm -20% học phí PT 1:1 dành riêng cho Sinh viên cùng Ngô Nguyễn Thành Đạt tại 100 Bàu Bàng, Thủ Dầu Một, TP.HCM.',
+  alternates: {
+    canonical: '/sinh-vien',
+  },
 };
 
 const STUDENT_MINIMAL_CARDS = [

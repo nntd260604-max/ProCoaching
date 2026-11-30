@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   title: 'Dành Cho Dân Văn Phòng — Giảm Mỡ Bụng & Cải Thiện Vóc Dáng 1:1',
   description:
     'ProCoaching — Ngô Nguyễn Thành Đạt trực tiếp kèm riêng 1:1 (90 phút/buổi) tại 100 Bàu Bàng, Thủ Dầu Một, TP.HCM dành cho Dân văn phòng.',
+  alternates: {
+    canonical: '/dan-van-phong',
+  },
 };
 
 const OFFICE_MINIMAL_CARDS = [

@@ -2,14 +2,22 @@
 // HỒ SƠ CHÍNH CHỦ HỆ THỐNG PROCOACHING — NGÔ NGUYỄN THÀNH ĐẠT
 // ============================================================================
 
+export type PackageId = 'goi-cuu-non' | 'goi-su-tu';
+
 export interface CoachingTier {
-  id: 'goi-cuu-non' | 'goi-su-tu';
+  id: PackageId;
   name: string;
   badge: string;
   scheduleSummary: string;
   sessionsCount: number;
   daysPerWeek: number;
   minutesPerSession: number;
+  // Giá trị số chuẩn phục vụ Database / VietQR / Thanh toán
+  priceVnd: number;
+  perSessionVnd: number;
+  studentPriceVnd: number;
+  studentPerSessionVnd: number;
+  // Chuỗi hiển thị UI
   standardPrice: string;
   standardPerSession: string;
   studentDiscountLabel: string;
@@ -78,6 +86,10 @@ export const COACHING_TIERS: CoachingTier[] = [
     sessionsCount: 16,
     daysPerWeek: 4,
     minutesPerSession: 90,
+    priceVnd: 1600000,
+    perSessionVnd: 100000,
+    studentPriceVnd: 1280000,
+    studentPerSessionVnd: 80000,
     standardPrice: '1.600.000đ',
     standardPerSession: '100.000đ',
     studentDiscountLabel: 'Giá sinh viên (-20%)',
@@ -98,6 +110,10 @@ export const COACHING_TIERS: CoachingTier[] = [
     sessionsCount: 24,
     daysPerWeek: 6,
     minutesPerSession: 90,
+    priceVnd: 2280000,
+    perSessionVnd: 95000,
+    studentPriceVnd: 1824000,
+    studentPerSessionVnd: 76000,
     standardPrice: '2.280.000đ',
     standardPerSession: '95.000đ',
     studentDiscountLabel: 'Giá sinh viên (-20%)',
@@ -105,7 +121,7 @@ export const COACHING_TIERS: CoachingTier[] = [
     studentPerSession: '76.000đ/buổi đối với sinh viên',
     features: [
       '24 buổi kèm riêng 1:1 chuyên sâu cùng Thành Đạt (90 phút/buổi)',
-      'Tần suất 6 ngày/tuần tối đa tốc độ giảm cân & cải thiện vóc dáng',
+      'Tần suất 6 ngày/tuần tối ưu tiêu hao năng lượng & cải thiện hình thể',
       'Theo dõi sát cân nặng, tinh chỉnh mức tạ và khẩu phần từng tuần',
       'Đơn giá tối ưu nhất: chỉ 95.000đ/buổi (76.000đ/buổi với Sinh viên)',
     ],
@@ -129,7 +145,7 @@ export const GENERAL_FAQS: FaqItem[] = [
     category: 'office',
     question: 'Dân văn phòng bận họp đột xuất có dời buổi tập được không?',
     answer:
-      'Được hoàn toàn! Bạn chỉ cần nhắn trước qua Zalo 0962.708.054 hoặc Facebook cá nhân của Đạt để xếp lịch bù thuận tiện trong tuần.',
+      'Được hoàn toàn! Bạn chỉ cần nhắn trước tối thiểu 4 tiếng qua Zalo 0962.708.054 hoặc Facebook cá nhân của Đạt để xếp lịch bù thuận tiện trong tuần.',
   },
   {
     category: 'student',

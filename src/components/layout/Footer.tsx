@@ -17,7 +17,7 @@ export function Footer() {
             </span>
           </div>
           <div className="text-xs sm:text-sm text-slate-300 font-semibold">
-            Chủ sở hữu & PT trực tiếp: {PT_PROFILE.fullName}
+            Founder &amp; Coach trực tiếp: {PT_PROFILE.fullName}
           </div>
           <p className="text-xs sm:text-sm text-slate-400 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -54,6 +54,9 @@ export function Footer() {
           </Link>
           <Link href="/sinh-vien" className="hover:text-emerald-400">
             Sinh Viên (-20%)
+          </Link>
+          <Link href="/chinh-sach-bao-mat" className="hover:text-emerald-400">
+            Chính sách bảo mật
           </Link>
         </div>
       </div>

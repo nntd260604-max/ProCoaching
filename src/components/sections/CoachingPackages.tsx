@@ -124,7 +124,6 @@ export function CoachingPackages({ highlightStudentDiscount = false }: CoachingP
                   onClick={() =>
                     selectPackageAndScroll({
                       packageId: tier.id,
-                      mode: 'offline-1on1',
                       segment: highlightStudentDiscount ? 'student' : 'office',
                     })
                   }

@@ -1,12 +1,12 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import type { PackageId } from '@/data/pt-profile';
 
 export interface DiagnosticData {
   type: 'tdee' | 'posture';
   summary: string;
-  recommendedPackageId?: string;
-  recommendedMode?: 'offline-1on1' | 'online-1on1';
+  recommendedPackageId?: PackageId;
   audience?: 'office' | 'student';
 }
 
@@ -18,14 +18,12 @@ export interface UtmTracking {
 }
 
 interface FunnelContextValue {
-  selectedPackageId: string;
-  selectedMode: 'offline-1on1' | 'online-1on1' | 'undecided';
-  selectedSegment: 'office' | 'student' | 'other';
+  selectedPackageId: PackageId;
+  selectedSegment: 'office' | 'student';
   diagnostic: DiagnosticData | null;
   utm: UtmTracking;
   selectPackageAndScroll: (params: {
-    packageId: string;
-    mode: 'offline-1on1' | 'online-1on1';
+    packageId: PackageId;
     segment?: 'office' | 'student';
   }) => void;
   attachDiagnosticAndScroll: (data: DiagnosticData) => void;
@@ -48,15 +46,13 @@ export function FunnelProvider({
   defaultSegment = 'office',
 }: {
   children: React.ReactNode;
-  defaultSegment?: 'office' | 'student' | 'other';
+  defaultSegment?: 'office' | 'student';
 }) {
-  const [selectedPackageId, setSelectedPackageId] = useState<string>('');
-  const [selectedMode, setSelectedMode] = useState<'offline-1on1' | 'online-1on1' | 'undecided'>('undecided');
-  const [selectedSegment, setSelectedSegment] = useState<'office' | 'student' | 'other'>(defaultSegment);
+  const [selectedPackageId, setSelectedPackageId] = useState<PackageId>('goi-cuu-non');
+  const [selectedSegment, setSelectedSegment] = useState<'office' | 'student'>(defaultSegment);
   const [diagnostic, setDiagnostic] = useState<DiagnosticData | null>(null);
   const [utm, setUtm] = useState<UtmTracking>(defaultUtm);
 
-  // Bảo toàn UTM quảng cáo xuyên suốt phiên truy cập dù khách chuyển qua lại giữa các trang
   useEffect(() => {
     try {
       const existingRaw = sessionStorage.getItem(UTM_STORAGE_KEY);
@@ -100,15 +96,12 @@ export function FunnelProvider({
   const selectPackageAndScroll = useCallback(
     ({
       packageId,
-      mode,
       segment,
     }: {
-      packageId: string;
-      mode: 'offline-1on1' | 'online-1on1';
+      packageId: PackageId;
       segment?: 'office' | 'student';
     }) => {
       setSelectedPackageId(packageId);
-      setSelectedMode(mode);
       if (segment) {
         setSelectedSegment(segment);
       }
@@ -122,9 +115,6 @@ export function FunnelProvider({
       setDiagnostic(data);
       if (data.recommendedPackageId) {
         setSelectedPackageId(data.recommendedPackageId);
-      }
-      if (data.recommendedMode) {
-        setSelectedMode(data.recommendedMode);
       }
       if (data.audience) {
         setSelectedSegment(data.audience);
@@ -142,7 +132,6 @@ export function FunnelProvider({
     <FunnelContext.Provider
       value={{
         selectedPackageId,
-        selectedMode,
         selectedSegment,
         diagnostic,
         utm,

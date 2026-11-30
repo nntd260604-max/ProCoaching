@@ -77,18 +77,17 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
       <div className="max-w-5xl mx-auto">
         <div className="text-center max-w-xl mx-auto mb-10">
           <span className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            ProCoaching • Công cụ khoa học
+            ProCoaching • Công cụ tham khảo khoa học
           </span>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 mt-1.5 tracking-tight">
             Tính TDEE Theo Bước Chân Mỗi Ngày
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-2">
-            Đo mức tiêu hao thực tế dựa trên số bước đi bộ trung bình trên điện thoại của bạn.
+            Ước tính mức tiêu hao dựa trên số bước đi bộ trung bình trên điện thoại của bạn.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Bảng chọn thông số tối giản */}
           <div className="lg:col-span-6 rounded-[2rem] bg-white border border-slate-200 p-6 sm:p-8 space-y-5 shadow-xs">
             <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100">
               <button
@@ -130,51 +129,56 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
 
             <div className="grid grid-cols-3 gap-3">
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <div className="text-[11px] text-slate-500">Tuổi</div>
+                <label htmlFor="tdee-age" className="block text-[11px] text-slate-500">
+                  Tuổi
+                </label>
                 <div className="font-mono text-base font-extrabold text-slate-900 mb-1">{age}</div>
                 <input
+                  id="tdee-age"
                   type="range"
                   min={16}
                   max={55}
                   value={age}
                   onChange={(e) => setAge(Number(e.target.value))}
                   className="w-full"
-                  aria-label="Tuổi"
                 />
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <div className="text-[11px] text-slate-500">Cao (cm)</div>
+                <label htmlFor="tdee-height" className="block text-[11px] text-slate-500">
+                  Cao (cm)
+                </label>
                 <div className="font-mono text-base font-extrabold text-slate-900 mb-1">
                   {heightCm}
                 </div>
                 <input
+                  id="tdee-height"
                   type="range"
                   min={145}
                   max={192}
                   value={heightCm}
                   onChange={(e) => setHeightCm(Number(e.target.value))}
                   className="w-full"
-                  aria-label="Chiều cao"
                 />
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <div className="text-[11px] text-slate-500">Nặng (kg)</div>
+                <label htmlFor="tdee-weight" className="block text-[11px] text-slate-500">
+                  Nặng (kg)
+                </label>
                 <div className="font-mono text-base font-extrabold text-slate-900 mb-1">
                   {weightKg}
                 </div>
                 <input
+                  id="tdee-weight"
                   type="range"
                   min={40}
                   max={120}
                   value={weightKg}
                   onChange={(e) => setWeightKg(Number(e.target.value))}
                   className="w-full"
-                  aria-label="Cân nặng"
                 />
               </div>
             </div>
 
-            {/* Mức độ vận động theo Bước chân trung bình 1 ngày */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-800 inline-flex items-center gap-1.5">
@@ -215,7 +219,7 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
               <div className="text-xs font-bold text-slate-800 mb-2">Mục tiêu của bạn</div>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { val: 'fat-loss' as FitnessGoal, label: 'Giảm cân' },
+                  { val: 'fat-loss' as FitnessGoal, label: 'Giảm mỡ' },
                   { val: 'recomp' as FitnessGoal, label: 'Độ dáng nét' },
                   { val: 'muscle-gain' as FitnessGoal, label: 'Tăng cơ' },
                 ].map((g) => (
@@ -236,16 +240,15 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
             </div>
           </div>
 
-          {/* Thẻ 3D Kết quả */}
           <div className="lg:col-span-6">
             <Tilt3DCard
               intensity={9}
               className="rounded-[2rem] bg-slate-950 text-white p-6 sm:p-8 border border-slate-800 shadow-2xl flex flex-col justify-between"
             >
-              <DepthLayer depth={28} className="space-y-6">
+              <DepthLayer depth={28} className="space-y-5">
                 <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10">
                   <div>
-                    <div className="text-xs text-slate-400">Chỉ số BMI Châu Á</div>
+                    <div className="text-xs text-slate-400">BMI tham khảo Châu Á</div>
                     <div className="font-mono text-2xl font-extrabold text-emerald-400">
                       {result.bmi}
                     </div>
@@ -258,7 +261,7 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
                 <div className="p-5 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between">
                   <div>
                     <div className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
-                      <Flame className="w-4 h-4" /> Calo mục tiêu mỗi ngày
+                      <Flame className="w-4 h-4" /> Calo tham khảo mỗi ngày
                     </div>
                     <div className="font-mono text-3xl sm:text-4xl font-extrabold text-white mt-1">
                       {result.targetCalories.toLocaleString('vi-VN')}{' '}
@@ -292,7 +295,8 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-400 leading-relaxed">{result.calorieNote}</p>
+                <p className="text-xs text-slate-300 leading-relaxed">{result.calorieNote}</p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">{result.disclaimer}</p>
               </DepthLayer>
 
               <DepthLayer depth={32} className="mt-6">
@@ -303,13 +307,12 @@ export function TdeeCalculator({ defaultAudienceMode = 'office' }: TdeeCalculato
                       type: 'tdee',
                       summary: result.recommendedSummary,
                       recommendedPackageId: result.recommendedPackageId,
-                      recommendedMode: 'offline-1on1',
                       audience: audienceMode,
                     })
                   }
                   className="w-full py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  Gửi Chỉ Số Này Cho Thành Đạt Tư Vấn 1:1
+                  Đính Kèm Chỉ Số &amp; Tư Vấn 1:1
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </DepthLayer>

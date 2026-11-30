@@ -6,6 +6,7 @@ export interface NotificationResult {
   telegram: 'sent' | 'skipped' | 'failed';
   googleSheets: 'sent' | 'skipped' | 'failed';
   localBackup: 'saved' | 'skipped';
+  delivered: boolean;
 }
 
 export function escapeHtml(str: string): string {
@@ -16,37 +17,39 @@ export function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/**
+ * Chống công thức độc hại (=, +, -, @) khi ghi sang bảng tính Google Sheets / CSV
+ */
+export function sanitizeSpreadsheetFormula(value: string): string {
+  const trimmed = value.trim();
+  if (/^[=+\-@|\t\r]/.test(trimmed)) {
+    return `'${trimmed}`;
+  }
+  return trimmed;
+}
+
 export function formatTelegramHtmlMessage(lead: ValidatedLead, timestampVN: string): string {
   const segmentBadge =
     lead.segment === 'office'
       ? '🏢 [KHÁCH DÂN VĂN PHÒNG]'
-      : lead.segment === 'student'
-        ? '🎓 [KHÁCH SINH VIÊN]'
-        : '👤 [KHÁCH CÁ NHÂN]';
+      : '🎓 [KHÁCH SINH VIÊN -20%]';
 
-  const modeText =
-    lead.coachingMode === 'offline-1on1'
-      ? 'PT 1:1 Offline Trực Tiếp'
-      : lead.coachingMode === 'online-1on1'
-        ? 'Online Coaching 1:1'
-        : 'Cần PT tư vấn chọn gói';
+  const packageLabel =
+    lead.selectedPackageId === 'goi-su-tu'
+      ? 'Gói Sư Tử (24 buổi)'
+      : 'Gói Cừu Non (16 buổi)';
 
   const lines = [
-    `<b>🔥 LEAD MỚI ĐĂNG KÝ TƯ VẤN 1:1</b>`,
+    `<b>🔥 LEAD MỚI TẠI PROCOACHING</b>`,
     `<b>${escapeHtml(segmentBadge)}</b>`,
     `━━━━━━━━━━━━━━━━━━`,
     `• <b>Họ tên:</b> ${escapeHtml(lead.fullName)}`,
     `• <b>SĐT / Zalo:</b> <code>${escapeHtml(lead.phone)}</code>`,
-    `• <b>Hình thức:</b> ${escapeHtml(modeText)}`,
-    `• <b>Khung giờ:</b> ${escapeHtml(lead.preferredTime || 'Chưa chọn')}`,
+    `• <b>Gói đăng ký:</b> ${escapeHtml(packageLabel)}`,
   ];
 
-  if (lead.selectedPackageId) {
-    lines.push(`• <b>Mã gói quan tâm:</b> ${escapeHtml(lead.selectedPackageId)}`);
-  }
-
   if (lead.diagnosticSummary) {
-    lines.push(`• <b>Chỉ số cơ thể / Test:</b> ${escapeHtml(lead.diagnosticSummary)}`);
+    lines.push(`• <b>Chỉ số tham khảo:</b> ${escapeHtml(lead.diagnosticSummary)}`);
   }
 
   if (lead.goalNote) {
@@ -60,7 +63,9 @@ export function formatTelegramHtmlMessage(lead: ValidatedLead, timestampVN: stri
   );
   lines.push(`• <b>Thời gian:</b> ${escapeHtml(timestampVN)}`);
   lines.push(`━━━━━━━━━━━━━━━━━━`);
-  lines.push(`👉 <a href="https://zalo.me/${encodeURIComponent(lead.phone)}">Mở Chat Zalo Với Khách Ngay</a>`);
+  lines.push(
+    `👉 <a href="https://zalo.me/${encodeURIComponent(lead.phone)}">Mở Chat Zalo Với Khách Ngay</a>`,
+  );
 
   return lines.join('\n');
 }
@@ -108,20 +113,20 @@ async function sendGoogleSheetsWebhook(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        secret: process.env.GOOGLE_SHEET_WEBHOOK_SECRET?.trim() || '',
         timestamp: timestampVN,
         segment: lead.segment,
-        fullName: lead.fullName,
+        fullName: sanitizeSpreadsheetFormula(lead.fullName),
         phone: lead.phone,
         zaloLink: `https://zalo.me/${lead.phone}`,
-        coachingMode: lead.coachingMode,
-        preferredTime: lead.preferredTime,
         selectedPackageId: lead.selectedPackageId,
-        diagnosticSummary: lead.diagnosticSummary,
-        goalNote: lead.goalNote,
-        sourcePage: lead.sourcePage,
-        utmSource: lead.utmSource,
-        utmMedium: lead.utmMedium,
-        utmCampaign: lead.utmCampaign,
+        diagnosticSummary: sanitizeSpreadsheetFormula(lead.diagnosticSummary),
+        goalNote: sanitizeSpreadsheetFormula(lead.goalNote),
+        sourcePage: sanitizeSpreadsheetFormula(lead.sourcePage),
+        utmSource: sanitizeSpreadsheetFormula(lead.utmSource),
+        utmMedium: sanitizeSpreadsheetFormula(lead.utmMedium),
+        utmCampaign: sanitizeSpreadsheetFormula(lead.utmCampaign),
+        consentGiven: lead.consentGiven,
       }),
     });
 
@@ -135,6 +140,11 @@ async function saveLocalJsonlBackup(
   lead: ValidatedLead,
   timestampVN: string,
 ): Promise<'saved' | 'skipped'> {
+  // Trên Vercel serverless (VERCEL=1), ổ đĩa /var/task chỉ đọc và /tmp tự xóa sau vài phút -> không tính là lưu bền vững!
+  if (process.env.VERCEL === '1') {
+    return 'skipped';
+  }
+
   try {
     const dirPath = path.join(process.cwd(), 'data');
     await fs.mkdir(dirPath, { recursive: true });
@@ -143,7 +153,6 @@ async function saveLocalJsonlBackup(
     await fs.appendFile(filePath, record, 'utf8');
     return 'saved';
   } catch {
-    // Trên môi trường serverless chỉ đọc (như Vercel), bỏ qua ghi file cục bộ an toàn
     return 'skipped';
   }
 }
@@ -163,9 +172,18 @@ export async function dispatchLeadNotifications(
     saveLocalJsonlBackup(lead, timestampVN),
   ]);
 
+  const telegram = tgRes.status === 'fulfilled' ? tgRes.value : 'failed';
+  const googleSheets = gsRes.status === 'fulfilled' ? gsRes.value : 'failed';
+  const localBackup = backupRes.status === 'fulfilled' ? backupRes.value : 'skipped';
+
+  // Chỉ xác nhận delivered = true khi ít nhất 1 kênh lưu trữ/báo tin bền vững thực sự thành công
+  const delivered =
+    telegram === 'sent' || googleSheets === 'sent' || localBackup === 'saved';
+
   return {
-    telegram: tgRes.status === 'fulfilled' ? tgRes.value : 'failed',
-    googleSheets: gsRes.status === 'fulfilled' ? gsRes.value : 'failed',
-    localBackup: backupRes.status === 'fulfilled' ? backupRes.value : 'skipped',
+    telegram,
+    googleSheets,
+    localBackup,
+    delivered,
   };
 }

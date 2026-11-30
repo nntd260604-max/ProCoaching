@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { Loader2, MapPin, Send, Sparkles, X } from 'lucide-react';
-import { COACHING_TIERS, PT_PROFILE } from '@/data/pt-profile';
+import { Loader2, MapPin, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
 import { useFunnel } from '@/context/FunnelContext';
 import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
 
@@ -20,8 +21,9 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [segment, setSegment] = useState<'office' | 'student'>(defaultSegment);
-  const [packageChoice, setPackageChoice] = useState<string>('goi-cuu-non');
+  const [packageChoice, setPackageChoice] = useState<PackageId>('goi-cuu-non');
   const [goalNote, setGoalNote] = useState('');
+  const [consentGiven, setConsentGiven] = useState(true);
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,6 +45,12 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+
+    if (!consentGiven) {
+      setErrorMsg('Vui lòng tích chọn đồng ý Chính sách bảo mật dữ liệu trước khi gửi.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -50,16 +58,14 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
         fullName,
         phone,
         segment,
-        coachingMode: 'offline-1on1' as const,
-        preferredTime:
-          segment === 'student' ? 'Áp dụng ưu đãi Sinh viên (-20%)' : 'Lịch linh hoạt Dân văn phòng',
-        goalNote,
         selectedPackageId: packageChoice,
+        goalNote,
         diagnosticSummary: diagnostic?.summary || '',
         sourcePage: pathname || '/',
         utmSource: utm.utmSource,
         utmMedium: utm.utmMedium,
         utmCampaign: utm.utmCampaign,
+        consentGiven: true as const,
         websiteUrl,
       };
 
@@ -71,7 +77,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || 'Vui lòng kiểm tra lại số điện thoại.');
+        setErrorMsg(data.error || 'Vui lòng kiểm tra lại thông tin đăng ký.');
         setIsSubmitting(false);
         return;
       }
@@ -82,7 +88,6 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
           JSON.stringify({
             fullName: fullName.trim(),
             segment,
-            coachingMode: 'offline-1on1',
             preferredTime: chosenTier
               ? `${chosenTier.name} (${
                   segment === 'student' ? chosenTier.studentPrice : chosenTier.standardPrice
@@ -91,15 +96,18 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
             packageName: chosenTier?.name || '',
             diagnosticSummary: diagnostic?.summary || '',
             goalNote: goalNote.trim(),
+            delivered: Boolean(data.delivered),
           }),
         );
       } catch {
-        // Bỏ qua nếu không lưu được sessionStorage
+        // Bỏ qua nếu trình duyệt chặn storage
       }
 
       router.push('/cam-on');
     } catch {
-      setErrorMsg('Lỗi kết nối. Bạn vui lòng nhắn trực tiếp Zalo 0962.708.054 nhé!');
+      setErrorMsg(
+        `Lỗi kết nối mạng. Bạn vui lòng bấm nhắn trực tiếp Zalo ${PT_PROFILE.displayPhone} bên dưới nhé!`,
+      );
       setIsSubmitting(false);
     }
   };
@@ -111,7 +119,6 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
           intensity={6}
           className="rounded-[2.25rem] bg-white border border-slate-200 p-6 sm:p-10 shadow-2xl shadow-slate-900/10"
         >
-          {/* Đầu form có mặt chính chủ Ngô Nguyễn Thành Đạt */}
           <div className="flex items-center gap-3.5 pb-6 border-b border-slate-100">
             <div className="relative w-12 h-12 rounded-2xl overflow-hidden border border-slate-200 shrink-0">
               <Image
@@ -124,7 +131,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                Đăng Ký Tập 1:1 Cùng Thành Đạt
+                Đăng Ký Tập 1:1 Cùng {PT_PROFILE.shortName}
               </h2>
               <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                 <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -143,15 +150,23 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                 type="button"
                 onClick={clearDiagnostic}
                 className="text-emerald-700 p-0.5 cursor-pointer"
+                aria-label="Xóa chỉ số đính kèm"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className="mt-6 space-y-4"
+            noValidate
+            aria-describedby={errorMsg ? 'lead-form-error' : undefined}
+          >
             <div className="hidden" aria-hidden="true">
+              <label htmlFor="hp-website">Website</label>
               <input
+                id="hp-website"
                 type="text"
                 tabIndex={-1}
                 autoComplete="off"
@@ -161,23 +176,40 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <input
-                type="text"
-                required
-                placeholder="Họ và tên của bạn *"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-medium text-slate-900"
-              />
-              <input
-                type="tel"
-                inputMode="tel"
-                required
-                placeholder="Số điện thoại Zalo *"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-mono font-semibold text-slate-900"
-              />
+              <div>
+                <label htmlFor="lead-fullname" className="sr-only">
+                  Họ và tên của bạn
+                </label>
+                <input
+                  id="lead-fullname"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  placeholder="Họ và tên của bạn *"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-medium text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="lead-phone" className="sr-only">
+                  Số điện thoại Zalo
+                </label>
+                <input
+                  id="lead-phone"
+                  name="tel"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  required
+                  placeholder="Số điện thoại Zalo *"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-mono font-semibold text-slate-900"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -229,28 +261,68 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
               })}
             </div>
 
-            <input
-              type="text"
-              placeholder="Mục tiêu ngắn gọn (VD: muốn giảm 5kg mỡ bụng, tập khung 18h...)"
-              value={goalNote}
-              onChange={(e) => setGoalNote(e.target.value)}
-              className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm text-slate-900"
-            />
+            <div>
+              <label htmlFor="lead-goal" className="sr-only">
+                Mục tiêu tập luyện ngắn gọn
+              </label>
+              <input
+                id="lead-goal"
+                type="text"
+                placeholder="Mục tiêu ngắn gọn (VD: muốn giảm mỡ bụng, tập khung 18h...)"
+                value={goalNote}
+                onChange={(e) => setGoalNote(e.target.value)}
+                className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm text-slate-900"
+              />
+            </div>
+
+            {/* Tích chọn đồng ý xử lý dữ liệu theo Nghị định 13/2023/NĐ-CP */}
+            <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={consentGiven}
+                onChange={(e) => setConsentGiven(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-emerald-600 shrink-0"
+              />
+              <span>
+                Tôi đồng ý cung cấp thông tin liên hệ và chỉ số tham khảo để{' '}
+                <strong>{PT_PROFILE.brandName}</strong> tư vấn gói tập theo{' '}
+                <Link
+                  href="/chinh-sach-bao-mat"
+                  className="text-emerald-700 font-semibold underline underline-offset-2"
+                >
+                  Chính sách bảo mật
+                </Link>
+                .
+              </span>
+            </label>
 
             {errorMsg ? (
-              <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">
-                {errorMsg}
+              <div
+                id="lead-form-error"
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold space-y-2"
+              >
+                <div>{errorMsg}</div>
+                <a
+                  href={`https://zalo.me/${PT_PROFILE.zaloPhone}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-emerald-800 underline font-bold"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Nhắn trực tiếp Zalo {PT_PROFILE.displayPhone}
+                </a>
               </div>
             ) : null}
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 rounded-2xl bg-slate-950 hover:bg-emerald-600 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-4 rounded-2xl bg-slate-950 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Đang gửi...
+                  <Loader2 className="w-4 h-4 animate-spin" /> Đang xử lý...
                 </>
               ) : (
                 <>

@@ -24,7 +24,6 @@ input[type="range"] {
   cursor: pointer;
 }
 
-/* Chuyển động mượt 60fps trên GPU cho Banner Ngang & Dọc "No Excuses, Just Lift" */
 @keyframes marquee-left {
   0% {
     transform: translate3d(0%, 0, 0);
@@ -89,4 +88,19 @@ input[type="range"] {
   height: max-content;
   will-change: transform;
   animation: marquee-down 26s linear infinite;
+}
+
+/* Tôn trọng người dùng bật chế độ giảm chuyển động trên hệ điều hành */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-marquee-left,
+  .animate-marquee-right,
+  .animate-marquee-up,
+  .animate-marquee-down {
+    animation: none !important;
+    will-change: auto;
+  }
 }

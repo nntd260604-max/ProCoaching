@@ -47,7 +47,7 @@ export function PostureQuiz() {
         >
           <div className="flex items-center justify-between gap-3 mb-6">
             <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
-              Test Tư Thế Văn Phòng 30s
+              Sàng Lọc Thói Quen Ngồi Văn Phòng 30s
             </span>
             {answers.length > 0 ? (
               <button
@@ -68,10 +68,10 @@ export function PostureQuiz() {
             {!isFinished ? (
               <motion.div
                 key={currentQuestion.id}
-                initial={{ opacity: 0, rotateX: 14, y: 18 }}
-                animate={{ opacity: 1, rotateX: 0, y: 0 }}
-                exit={{ opacity: 0, rotateX: -14, y: -18 }}
-                transition={{ duration: 0.25 }}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -14 }}
+                transition={{ duration: 0.2 }}
                 className="space-y-5"
               >
                 <h3 className="text-xl sm:text-2xl font-extrabold leading-snug">
@@ -94,15 +94,18 @@ export function PostureQuiz() {
             ) : evaluation ? (
               <motion.div
                 key="result"
-                initial={{ opacity: 0, scale: 0.95 }}
+                initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="space-y-5"
+                className="space-y-4"
               >
                 <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
                   {evaluation.badgeLabel}
                 </span>
                 <h3 className="text-2xl font-extrabold text-white">{evaluation.headline}</h3>
                 <p className="text-sm text-slate-300 leading-relaxed">{evaluation.explanation}</p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {evaluation.disclaimer}
+                </p>
 
                 <button
                   type="button"
@@ -111,13 +114,12 @@ export function PostureQuiz() {
                       type: 'posture',
                       summary: evaluation.summaryForPt,
                       recommendedPackageId: 'goi-cuu-non',
-                      recommendedMode: 'offline-1on1',
                       audience: 'office',
                     })
                   }
                   className="w-full py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
-                  Đính Kèm Kết Quả & Đặt Lịch Tập Cùng Thành Đạt
+                  Đính Kèm Kết Quả &amp; Tư Vấn Cùng Thành Đạt
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </motion.div>
