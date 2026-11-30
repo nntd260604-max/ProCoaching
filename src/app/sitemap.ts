@@ -1,9 +1,17 @@
 import type { MetadataRoute } from 'next';
+import { KNOWLEDGE_ARTICLES } from '@/data/articles';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL || 'https://procoaching-ngonguyenthanhdat.vercel.app';
   const now = new Date();
+
+  const articleEntries: MetadataRoute.Sitemap = KNOWLEDGE_ARTICLES.map((article) => ({
+    url: `${baseUrl}/kien-thuc/${article.slug}`,
+    lastModified: new Date(article.publishedAt),
+    changeFrequency: 'monthly',
+    priority: 0.75,
+  }));
 
   return [
     {
@@ -30,6 +38,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 0.85,
     },
+    {
+      url: `${baseUrl}/kien-thuc`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    ...articleEntries,
     {
       url: `${baseUrl}/chinh-sach-bao-mat`,
       lastModified: now,

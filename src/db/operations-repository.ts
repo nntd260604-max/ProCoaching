@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { getDb } from './index';
 import {
+  clientPlans,
   clients,
   coachAvailability,
   enrollments,
@@ -24,16 +25,27 @@ import {
   SlotCandidate,
 } from '@/lib/booking-rules';
 import { generateTransferCode } from '@/lib/vietqr';
+import { generateClientPortalPin } from '@/lib/client-auth';
 
 export interface ClientWithDetails {
   id: string;
   leadId: string | null;
   fullName: string;
   phone: string;
+  portalPin: string;
   isStudent: boolean;
   studentCardVerified: boolean;
   healthNotes: string;
   createdAt: string;
+  plan?: {
+    tdeeTargetKcal: number | null;
+    proteinG: number | null;
+    carbsG: number | null;
+    fatG: number | null;
+    workoutPlanText: string;
+    nutritionPlanText: string;
+    updatedAt: string;
+  } | null;
   enrollments: {
     id: string;
     packageId: string;
@@ -83,10 +95,11 @@ export async function listClientsWithDetails(): Promise<{
   if (!db) return { ok: false, clients: [], error: 'DATABASE_URL chưa được cấu hình.' };
 
   try {
-    const [clientRows, enrollmentRows, paymentRows] = await Promise.all([
+    const [clientRows, enrollmentRows, paymentRows, planRows] = await Promise.all([
       db.select().from(clients).orderBy(desc(clients.createdAt)).limit(200),
       db.select().from(enrollments).orderBy(desc(enrollments.createdAt)),
       db.select().from(payments).orderBy(desc(payments.createdAt)),
+      db.select().from(clientPlans).catch(() => []),
     ]);
 
     const paymentByEnrollment = new Map<string, (typeof paymentRows)[number]>();
@@ -94,6 +107,11 @@ export async function listClientsWithDetails(): Promise<{
       if (!paymentByEnrollment.has(p.enrollmentId)) {
         paymentByEnrollment.set(p.enrollmentId, p);
       }
+    }
+
+    const planByClient = new Map<string, (typeof planRows)[number]>();
+    for (const pl of planRows) {
+      planByClient.set(pl.clientId, pl);
     }
 
     const result: ClientWithDetails[] = clientRows.map((c) => {
@@ -125,15 +143,28 @@ export async function listClientsWithDetails(): Promise<{
           };
         });
 
+      const pl = planByClient.get(c.id);
       return {
         id: c.id,
         leadId: c.leadId,
         fullName: c.fullName,
         phone: c.phone,
+        portalPin: c.portalPin || '',
         isStudent: c.isStudent,
         studentCardVerified: c.studentCardVerified,
         healthNotes: c.healthNotes,
         createdAt: c.createdAt.toISOString(),
+        plan: pl
+          ? {
+              tdeeTargetKcal: pl.tdeeTargetKcal,
+              proteinG: pl.proteinG,
+              carbsG: pl.carbsG,
+              fatG: pl.fatG,
+              workoutPlanText: pl.workoutPlanText,
+              nutritionPlanText: pl.nutritionPlanText,
+              updatedAt: pl.updatedAt.toISOString(),
+            }
+          : null,
         enrollments: cEnrollments,
       };
     });
@@ -177,6 +208,7 @@ export async function convertLeadToClient(params: {
         leadId: lead.id,
         fullName: lead.fullName,
         phone: lead.phone,
+        portalPin: generateClientPortalPin(),
         isStudent: lead.segment === 'student',
         studentCardVerified: Boolean(params.studentCardVerified),
         healthNotes:
@@ -215,6 +247,7 @@ export async function createDirectClient(input: {
       .values({
         fullName: input.fullName,
         phone: input.phone,
+        portalPin: generateClientPortalPin(),
         isStudent: input.isStudent,
         studentCardVerified: input.studentCardVerified,
         healthNotes: input.healthNotes,

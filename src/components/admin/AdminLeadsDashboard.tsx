@@ -14,14 +14,22 @@ import {
   Save,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   Users,
 } from 'lucide-react';
 import type { LeadStatus } from '@/db/schema';
 import type { ClientWithDetails, SessionWithClient } from '@/db/operations-repository';
+import type { UtmSummaryRow } from '@/db/growth-repository';
 import { AdminClientsPanel } from './AdminClientsPanel';
 import { AdminSchedulePanel, SerializedTrialBooking } from './AdminSchedulePanel';
+import {
+  AdminCheckinItem,
+  AdminGrowthPanel,
+  AdminPromoItem,
+  AdminTestimonialItem,
+} from './AdminGrowthPanel';
 
 export interface SerializedLead {
   id: string;
@@ -34,6 +42,7 @@ export interface SerializedLead {
   sourcePage: string;
   utmSource: string;
   utmCampaign: string;
+  promoCodeUsed?: string;
   status: string;
   coachNote: string;
   createdAt: string;
@@ -47,6 +56,8 @@ export interface SystemHealth {
   turnstile: boolean;
   vietQr: boolean;
   paymentWebhook: boolean;
+  vercelBlob: boolean;
+  zaloZns: boolean;
 }
 
 interface AdminLeadsDashboardProps {
@@ -55,6 +66,10 @@ interface AdminLeadsDashboardProps {
   initialClients: ClientWithDetails[];
   initialSessions: SessionWithClient[];
   initialTrialBookings: SerializedTrialBooking[];
+  initialCheckins: AdminCheckinItem[];
+  initialTestimonials: AdminTestimonialItem[];
+  initialUtmSummary: UtmSummaryRow[];
+  initialPromos: AdminPromoItem[];
   initialNeedsBootstrap: boolean;
   initialDbError: string | null;
   systemStatus: SystemHealth;
@@ -74,16 +89,24 @@ export function AdminLeadsDashboard({
   initialClients,
   initialSessions,
   initialTrialBookings,
+  initialCheckins,
+  initialTestimonials,
+  initialUtmSummary,
+  initialPromos,
   initialNeedsBootstrap,
   initialDbError,
   systemStatus,
 }: AdminLeadsDashboardProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'leads' | 'clients' | 'schedule'>('leads');
+  const [activeTab, setActiveTab] = useState<'leads' | 'clients' | 'schedule' | 'growth'>('leads');
   const [leads, setLeads] = useState<SerializedLead[]>(initialLeads);
   const [clients, setClients] = useState<ClientWithDetails[]>(initialClients);
   const [sessions, setSessions] = useState<SessionWithClient[]>(initialSessions);
   const [trialBookings, setTrialBookings] = useState<SerializedTrialBooking[]>(initialTrialBookings);
+  const [checkins, setCheckins] = useState<AdminCheckinItem[]>(initialCheckins);
+  const [testimonials, setTestimonials] = useState<AdminTestimonialItem[]>(initialTestimonials);
+  const [utmSummary, setUtmSummary] = useState<UtmSummaryRow[]>(initialUtmSummary);
+  const [promos, setPromos] = useState<AdminPromoItem[]>(initialPromos);
   const [needsBootstrap, setNeedsBootstrap] = useState(initialNeedsBootstrap);
   const [dbError, setDbError] = useState<string | null>(initialDbError);
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
@@ -103,10 +126,11 @@ export function AdminLeadsDashboard({
   const handleRefreshAll = async () => {
     setRefreshing(true);
     try {
-      const [leadsRes, clientsRes, sessionsRes] = await Promise.all([
+      const [leadsRes, clientsRes, sessionsRes, growthRes] = await Promise.all([
         fetch('/api/admin/leads', { cache: 'no-store' }).then((r) => r.json()),
         fetch('/api/admin/clients', { cache: 'no-store' }).then((r) => r.json()),
         fetch('/api/admin/sessions', { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/admin/growth', { cache: 'no-store' }).then((r) => r.json()),
       ]);
       if (leadsRes.ok) {
         setLeads(leadsRes.leads || []);
@@ -119,6 +143,12 @@ export function AdminLeadsDashboard({
       if (sessionsRes.ok) {
         setSessions(sessionsRes.sessions || []);
         setTrialBookings(sessionsRes.trialBookings || []);
+      }
+      if (growthRes.ok) {
+        setCheckins(growthRes.checkins || []);
+        setTestimonials(growthRes.testimonials || []);
+        setUtmSummary(growthRes.utmSummary || []);
+        setPromos(growthRes.promos || []);
       }
     } finally {
       setRefreshing(false);
@@ -133,7 +163,7 @@ export function AdminLeadsDashboard({
       if (res.ok && data.ok) {
         setNeedsBootstrap(false);
         setDbError(null);
-        showToast('Đã khởi tạo xong toàn bộ 9 bảng Postgres & 2 gói tập mặc định!');
+        showToast('Đã khởi tạo xong toàn bộ 13 bảng Postgres & 2 gói tập mặc định!');
         await handleRefreshAll();
       } else {
         showToast(data.error || 'Khởi tạo bảng thất bại.');
@@ -243,7 +273,7 @@ export function AdminLeadsDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
-            <ShieldCheck className="w-4 h-4" /> ProCoaching Operations CRM (P2)
+            <ShieldCheck className="w-4 h-4" /> ProCoaching Operations CRM (Full-Stack)
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mt-0.5">
             Trung Tâm Điều Hành 1:1
@@ -287,6 +317,8 @@ export function AdminLeadsDashboard({
           { label: 'Telegram', active: systemStatus.telegram },
           { label: 'VietQR', active: systemStatus.vietQr },
           { label: 'SePay Webhook', active: systemStatus.paymentWebhook },
+          { label: 'Vercel Blob', active: systemStatus.vercelBlob },
+          { label: 'Zalo ZNS', active: systemStatus.zaloZns },
           { label: 'Google Sheets', active: systemStatus.googleSheets },
           { label: 'Upstash Redis', active: systemStatus.upstashRedis },
           { label: 'Turnstile', active: systemStatus.turnstile },
@@ -324,7 +356,7 @@ export function AdminLeadsDashboard({
           <div>
             <div className="font-extrabold text-emerald-950">Cần khởi tạo bảng Postgres lần đầu</div>
             <p className="text-xs text-emerald-800 mt-0.5">
-              Tự động tạo đủ 9 bảng dữ liệu (Leads, Clients, Enrollments, Sessions, VietQR, Trial Bookings) và 2 gói tập.
+              Tự động tạo đủ 13 bảng dữ liệu (Leads, Học viên, Lịch tập, VietQR, Giáo án, Check-in, Đánh giá &amp; Mã ưu đãi).
             </p>
           </div>
           <button
@@ -334,7 +366,7 @@ export function AdminLeadsDashboard({
             className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-2 shrink-0 cursor-pointer"
           >
             {bootstrapping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />}
-            Khởi Tạo 9 Bảng Database Ngay
+            Khởi Tạo 13 Bảng Database Ngay
           </button>
         </div>
       ) : dbError ? (
@@ -402,6 +434,16 @@ export function AdminLeadsDashboard({
         >
           <Calendar className="w-4 h-4" />
           Lịch Tập 90p &amp; Điểm Danh ({sessions.length + trialBookings.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('growth')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+            activeTab === 'growth' ? 'bg-slate-950 text-white shadow-xs' : 'text-slate-700'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          Check-in &amp; Tăng Trưởng ({checkins.length + testimonials.length})
         </button>
       </div>
 
@@ -493,6 +535,11 @@ export function AdminLeadsDashboard({
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800">
                             {lead.selectedPackageId === 'goi-su-tu' ? 'Gói Sư Tử' : 'Gói Cừu Non'}
                           </span>
+                          {lead.promoCodeUsed ? (
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                              Mã: {lead.promoCodeUsed}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                           <span className="font-mono font-bold text-slate-900">{lead.phone}</span>
@@ -609,6 +656,18 @@ export function AdminLeadsDashboard({
           clients={clients}
           sessions={sessions}
           trialBookings={trialBookings}
+          onRefresh={handleRefreshAll}
+          onToast={showToast}
+        />
+      ) : null}
+
+      {/* NỘI DUNG TAB 4: CHECK-IN, TESTIMONIAL THẬT, UTM & MÃ ƯU ĐÃI */}
+      {activeTab === 'growth' ? (
+        <AdminGrowthPanel
+          checkins={checkins}
+          testimonials={testimonials}
+          utmSummary={utmSummary}
+          promos={promos}
           onRefresh={handleRefreshAll}
           onToast={showToast}
         />

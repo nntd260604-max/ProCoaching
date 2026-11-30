@@ -6,6 +6,7 @@ import { FunnelProvider } from '@/context/FunnelContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { FloatingActions } from '@/components/layout/FloatingActions';
+import { CookieConsentAnalytics } from '@/components/layout/CookieConsentAnalytics';
 import { ScrollAmbient3D } from '@/components/motion/Motion3D';
 import { VerticalSloganRails } from '@/components/motion/SloganBanners';
 import { COACHING_TIERS, PT_PROFILE } from '@/data/pt-profile';
@@ -113,6 +114,7 @@ export default function RootLayout({
             <Footer />
           </div>
           <FloatingActions />
+          <CookieConsentAnalytics />
           <Analytics />
         </FunnelProvider>
       </body>

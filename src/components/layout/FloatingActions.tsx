@@ -12,7 +12,9 @@ export function FloatingActions() {
   if (
     pathname === '/cam-on' ||
     pathname === '/chinh-sach-bao-mat' ||
-    pathname.startsWith('/admin')
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/hoc-vien') ||
+    pathname.startsWith('/thanh-toan')
   ) {
     return null;
   }

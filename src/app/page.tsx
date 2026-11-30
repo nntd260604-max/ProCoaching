@@ -15,8 +15,11 @@ import { DepthLayer, Scroll3DSection, Tilt3DCard } from '@/components/motion/Mot
 import { HorizontalSloganBanner } from '@/components/motion/SloganBanners';
 import { CoachingPackages } from '@/components/sections/CoachingPackages';
 import { TdeeCalculator } from '@/components/interactive/TdeeCalculator';
+import { RealTestimonialsSection } from '@/components/sections/RealTestimonialsSection';
 import { ProcessAndFaq } from '@/components/sections/ProcessAndFaq';
 import { LeadCaptureForm } from '@/components/interactive/LeadCaptureForm';
+
+export const revalidate = 300;
 
 export default function HomePage() {
   return (
@@ -200,6 +203,9 @@ export default function HomePage() {
 
       {/* 5. CÔNG CỤ TÍNH TDEE THEO BƯỚC CHÂN TRUNG BÌNH 1 NGÀY */}
       <TdeeCalculator defaultAudienceMode="office" />
+
+      {/* 5.5 CẢM NHẬN HỌC VIÊN THẬT (CHỈ HIỆN KHI CÓ ĐÁNH GIÁ ĐÃ XIN PHÉP & DUYỆT) */}
+      <RealTestimonialsSection />
 
       {/* 6. CÂU HỎI THƯỜNG GẶP */}
       <ProcessAndFaq priorityCategory="general" />

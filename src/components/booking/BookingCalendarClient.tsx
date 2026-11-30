@@ -7,6 +7,7 @@ import { Calendar, Clock, Loader2, MapPin, Send } from 'lucide-react';
 import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
 import type { SlotCandidate } from '@/lib/booking-rules';
 import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
+import { trackConversionEvent } from '@/lib/analytics';
 
 const VN_DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -130,6 +131,13 @@ export function BookingCalendarClient() {
       } catch {
         // Bỏ qua nếu trình duyệt chặn storage
       }
+
+      trackConversionEvent('Schedule', {
+        value: tier ? (segment === 'student' ? tier.studentPriceVnd : tier.priceVnd) : undefined,
+        currency: 'VND',
+        content_name: tier?.name,
+        segment,
+      });
 
       router.push('/cam-on');
     } catch {

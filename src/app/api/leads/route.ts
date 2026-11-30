@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { LeadSubmissionSchema } from '@/lib/validation';
 import { dispatchLeadNotifications } from '@/lib/notifications';
 import { createLeadInDb } from '@/db/leads-repository';
+import { isDatabaseConfigured } from '@/db';
+import { incrementPromoCodeUse, validatePromoCode } from '@/db/growth-repository';
 import {
   checkRateLimit,
   getClientIp,
@@ -51,11 +53,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: turnstile.error }, { status: 400 });
     }
 
+    // Kiểm tra mã ưu đãi / giới thiệu nếu khách nhập (P4.5)
+    let verifiedPromoCode = parsed.data.promoCodeUsed;
+    if (verifiedPromoCode && isDatabaseConfigured()) {
+      const promoCheck = await validatePromoCode(verifiedPromoCode);
+      if (!promoCheck.valid) {
+        return NextResponse.json(
+          { ok: false, error: promoCheck.error || 'Mã ưu đãi không hợp lệ.' },
+          { status: 400 },
+        );
+      }
+      verifiedPromoCode = promoCheck.code || verifiedPromoCode;
+    }
+
+    const leadData = { ...parsed.data, promoCodeUsed: verifiedPromoCode };
+
     // Bước 1: Ghi vào Postgres Database trước (nguồn sự thật bền vững số 1)
-    const dbResult = await createLeadInDb(parsed.data);
+    const dbResult = await createLeadInDb(leadData);
+
+    if (dbResult.status === 'saved' && verifiedPromoCode) {
+      await incrementPromoCodeUse(verifiedPromoCode);
+    }
 
     // Bước 2: Gửi thông báo song song Telegram + Google Sheets (bản sao phụ)
-    const notifyResult = await dispatchLeadNotifications(parsed.data);
+    const notifyResult = await dispatchLeadNotifications(leadData);
 
     const delivered = dbResult.status === 'saved' || notifyResult.delivered;
 

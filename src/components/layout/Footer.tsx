@@ -55,6 +55,15 @@ export function Footer() {
           <Link href="/sinh-vien" className="hover:text-emerald-400">
             Sinh Viên (-20%)
           </Link>
+          <Link href="/kien-thuc" className="hover:text-emerald-400">
+            Kiến thức
+          </Link>
+          <Link href="/dat-lich" className="hover:text-emerald-400">
+            Đặt lịch 90p
+          </Link>
+          <Link href="/hoc-vien/login" className="hover:text-emerald-400">
+            Cổng Học Viên
+          </Link>
           <Link href="/chinh-sach-bao-mat" className="hover:text-emerald-400">
             Chính sách bảo mật
           </Link>

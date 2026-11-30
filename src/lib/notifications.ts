@@ -56,6 +56,10 @@ export function formatTelegramHtmlMessage(lead: ValidatedLead, timestampVN: stri
     lines.push(`• <b>Ghi chú mục tiêu:</b> ${escapeHtml(lead.goalNote)}`);
   }
 
+  if (lead.promoCodeUsed) {
+    lines.push(`• <b>Mã ưu đãi / Giới thiệu:</b> <code>${escapeHtml(lead.promoCodeUsed)}</code>`);
+  }
+
   lines.push(
     `• <b>Nguồn trang:</b> ${escapeHtml(lead.sourcePage)}${
       lead.utmSource ? ` (UTM: ${escapeHtml(lead.utmSource)} / ${escapeHtml(lead.utmCampaign)})` : ''
@@ -132,6 +136,7 @@ async function sendGoogleSheetsWebhook(
         utmSource: sanitizeSpreadsheetFormula(lead.utmSource),
         utmMedium: sanitizeSpreadsheetFormula(lead.utmMedium),
         utmCampaign: sanitizeSpreadsheetFormula(lead.utmCampaign),
+        promoCodeUsed: sanitizeSpreadsheetFormula(lead.promoCodeUsed || ''),
         consentGiven: lead.consentGiven,
       }),
     });

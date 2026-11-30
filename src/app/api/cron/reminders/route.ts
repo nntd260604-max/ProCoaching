@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDailyReminderDigest } from '@/db/operations-repository';
 import { escapeHtml, sendRawTelegramHtml } from '@/lib/notifications';
+import { isZaloZnsConfigured, sendZaloZnsReminder } from '@/lib/zalo-zns';
 
 function isAuthorizedCron(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET?.trim();
@@ -70,9 +71,29 @@ export async function GET(request: NextRequest) {
   }
 
   const tgStatus = await sendRawTelegramHtml(lines.join('\n'));
+
+  // P4.4: Nếu Coach đã kết nối Zalo OA/ZNS thì tự động gửi nhắc lịch tập cho từng học viên
+  let znsSent = 0;
+  let znsSkipped = true;
+  if (isZaloZnsConfigured() && digest.upcomingSessions.length > 0) {
+    znsSkipped = false;
+    const znsResults = await Promise.all(
+      digest.upcomingSessions.map((s, idx) =>
+        sendZaloZnsReminder({
+          phone: s.clientPhone,
+          clientName: s.clientName,
+          sessionTimeVN: formatTimeVN(s.startsAt),
+          trackingId: `procoaching_${Date.now()}_${idx}`,
+        }),
+      ),
+    );
+    znsSent = znsResults.filter((r) => r === 'sent').length;
+  }
+
   return NextResponse.json({
     ok: true,
     telegram: tgStatus,
+    zaloZns: znsSkipped ? 'skipped' : { sent: znsSent, total: digest.upcomingSessions.length },
     counts: {
       sessions: digest.upcomingSessions.length,
       trials: digest.upcomingTrials.length,

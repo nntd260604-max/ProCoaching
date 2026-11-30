@@ -4,11 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { Loader2, MapPin, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Loader2, MapPin, MessageCircle, Send, Sparkles, Tag, X } from 'lucide-react';
 import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
 import { useFunnel } from '@/context/FunnelContext';
 import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
 import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
+import { trackConversionEvent } from '@/lib/analytics';
 
 interface LeadCaptureFormProps {
   defaultSegment?: 'office' | 'student';
@@ -24,6 +25,13 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
   const [segment, setSegment] = useState<'office' | 'student'>(defaultSegment);
   const [packageChoice, setPackageChoice] = useState<PackageId>('goi-cuu-non');
   const [goalNote, setGoalNote] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoStatus, setPromoStatus] = useState<{
+    checking: boolean;
+    valid?: boolean;
+    message?: string;
+    verifiedCode?: string;
+  }>({ checking: false });
   const [consentGiven, setConsentGiven] = useState(true);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
@@ -43,6 +51,47 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
   }, [selectedPackageId]);
 
   const chosenTier = COACHING_TIERS.find((t) => t.id === packageChoice);
+
+  const handleCheckPromo = async () => {
+    const trimmed = promoCode.trim().toUpperCase();
+    if (!trimmed) {
+      setPromoStatus({ checking: false });
+      return;
+    }
+    setPromoStatus({ checking: true });
+    try {
+      const res = await fetch(`/api/promo/validate?code=${encodeURIComponent(trimmed)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data.valid) {
+        const discountLabel =
+          data.discountType === 'percent'
+            ? `giảm ${Math.min(50, Number(data.discountValue))}%`
+            : `giảm ${Number(data.discountValue).toLocaleString('vi-VN')}đ`;
+        setPromoStatus({
+          checking: false,
+          valid: true,
+          verifiedCode: data.code || trimmed,
+          message: `Áp dụng mã ${data.code || trimmed} thành công (${discountLabel}${
+            data.description ? ` — ${data.description}` : ''
+          }).`,
+        });
+      } else {
+        setPromoStatus({
+          checking: false,
+          valid: false,
+          message: data.error || 'Mã ưu đãi không hợp lệ.',
+        });
+      }
+    } catch {
+      setPromoStatus({
+        checking: false,
+        valid: false,
+        message: 'Không thể kiểm tra mã lúc này.',
+      });
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +116,9 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
         utmSource: utm.utmSource,
         utmMedium: utm.utmMedium,
         utmCampaign: utm.utmCampaign,
+        promoCodeUsed: promoStatus.valid
+          ? promoStatus.verifiedCode || promoCode.trim().toUpperCase()
+          : promoCode.trim().toUpperCase(),
         consentGiven: true as const,
         turnstileToken,
         websiteUrl,
@@ -105,6 +157,17 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
       } catch {
         // Bỏ qua nếu trình duyệt chặn storage
       }
+
+      trackConversionEvent('Lead', {
+        value: chosenTier
+          ? segment === 'student'
+            ? chosenTier.studentPriceVnd
+            : chosenTier.priceVnd
+          : undefined,
+        currency: 'VND',
+        content_name: chosenTier?.name,
+        segment,
+      });
 
       router.push('/cam-on');
     } catch {
@@ -276,6 +339,47 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                 onChange={(e) => setGoalNote(e.target.value)}
                 className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm text-slate-900"
               />
+            </div>
+
+            {/* P4.5: Mã ưu đãi / Mã giới thiệu bạn bè (tùy chọn) */}
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <label htmlFor="lead-promo" className="sr-only">
+                    Mã ưu đãi hoặc mã giới thiệu bạn bè (không bắt buộc)
+                  </label>
+                  <input
+                    id="lead-promo"
+                    type="text"
+                    placeholder="Mã giới thiệu / Mã ưu đãi (nếu có)"
+                    value={promoCode}
+                    onChange={(e) => {
+                      setPromoCode(e.target.value.toUpperCase());
+                      if (promoStatus.message) setPromoStatus({ checking: false });
+                    }}
+                    className="w-full pl-10 pr-3 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-xs sm:text-sm font-mono uppercase text-slate-900"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={!promoCode.trim() || promoStatus.checking}
+                  onClick={handleCheckPromo}
+                  className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  {promoStatus.checking ? 'Đang kiểm...' : 'Áp dụng'}
+                </button>
+              </div>
+              {promoStatus.message ? (
+                <p
+                  className={`text-xs font-semibold flex items-center gap-1.5 px-1 ${
+                    promoStatus.valid ? 'text-emerald-700' : 'text-rose-600'
+                  }`}
+                >
+                  {promoStatus.valid ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : null}
+                  {promoStatus.message}
+                </p>
+              ) : null}
             </div>
 
             {/* Tích chọn đồng ý xử lý dữ liệu theo Nghị định 13/2023/NĐ-CP */}

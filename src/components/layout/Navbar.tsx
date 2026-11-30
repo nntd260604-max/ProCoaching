@@ -17,8 +17,9 @@ export function Navbar() {
 
   const navLinks = [
     { href: '/', label: 'Trang chủ' },
-    { href: '/dan-van-phong', label: 'Dân Văn Phòng' },
-    { href: '/sinh-vien', label: 'Sinh Viên (-20%)' },
+    { href: '/dan-van-phong', label: 'Văn Phòng' },
+    { href: '/sinh-vien', label: 'Sinh Viên -20%' },
+    { href: '/kien-thuc', label: 'Kiến thức' },
     { href: '/dat-lich', label: 'Đặt lịch 90p' },
   ];
 
@@ -47,7 +48,10 @@ export function Navbar() {
 
         <nav className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/70">
           {navLinks.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}

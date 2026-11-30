@@ -37,6 +37,13 @@ export const LeadSubmissionSchema = z.object({
   utmSource: z.string().trim().max(100).optional().default(''),
   utmMedium: z.string().trim().max(100).optional().default(''),
   utmCampaign: z.string().trim().max(150).optional().default(''),
+  promoCodeUsed: z
+    .string()
+    .trim()
+    .max(32)
+    .optional()
+    .default('')
+    .transform((v) => v.toUpperCase()),
   consentGiven: z.literal(true, {
     error: 'Vui lòng tích chọn đồng ý chính sách bảo mật dữ liệu trước khi gửi.',
   }),

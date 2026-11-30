@@ -9,6 +9,14 @@ import {
   listSessionsWithClients,
   listTrialBookingsFromDb,
 } from '@/db/operations-repository';
+import {
+  listAllTestimonialsForAdmin,
+  listWeeklyCheckinsForAdmin,
+} from '@/db/portal-repository';
+import {
+  getUtmAttributionSummary,
+  listPromoCodesForAdmin,
+} from '@/db/growth-repository';
 import { isTurnstileConfigured, isUpstashConfigured } from '@/lib/security';
 import { getVietQrConfig } from '@/lib/vietqr';
 import {
@@ -30,16 +38,33 @@ export default async function AdminPage() {
   }
 
   const dbConfigured = isDatabaseConfigured();
-  const [listRes, clientsRes, sessionsRes, trialsRes] = dbConfigured
+  const [
+    listRes,
+    clientsRes,
+    sessionsRes,
+    trialsRes,
+    checkinsRes,
+    testimonialsRes,
+    utmRes,
+    promosRes,
+  ] = dbConfigured
     ? await Promise.all([
         listLeadsFromDb(200),
         listClientsWithDetails(),
         listSessionsWithClients(),
         listTrialBookingsFromDb(),
+        listWeeklyCheckinsForAdmin(),
+        listAllTestimonialsForAdmin(),
+        getUtmAttributionSummary(),
+        listPromoCodesForAdmin(),
       ])
     : [
         { ok: false, rows: [], needsBootstrap: false, error: null },
         { ok: false, clients: [] },
+        [],
+        [],
+        [],
+        [],
         [],
         [],
       ];
@@ -55,6 +80,7 @@ export default async function AdminPage() {
     sourcePage: r.sourcePage,
     utmSource: r.utmSource,
     utmCampaign: r.utmCampaign,
+    promoCodeUsed: r.promoCodeUsed || '',
     status: r.status,
     coachNote: r.coachNote,
     createdAt: r.createdAt.toISOString(),
@@ -67,6 +93,10 @@ export default async function AdminPage() {
       initialClients={clientsRes.clients || []}
       initialSessions={sessionsRes}
       initialTrialBookings={trialsRes}
+      initialCheckins={checkinsRes}
+      initialTestimonials={testimonialsRes}
+      initialUtmSummary={utmRes}
+      initialPromos={promosRes}
       initialNeedsBootstrap={Boolean(listRes.needsBootstrap)}
       initialDbError={listRes.ok ? null : listRes.error || null}
       systemStatus={{
@@ -77,6 +107,10 @@ export default async function AdminPage() {
         turnstile: isTurnstileConfigured(),
         vietQr: getVietQrConfig().configured,
         paymentWebhook: Boolean(process.env.PAYMENT_WEBHOOK_SECRET?.trim()),
+        vercelBlob: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()),
+        zaloZns: Boolean(
+          process.env.ZALO_OA_ACCESS_TOKEN?.trim() && process.env.ZALO_ZNS_TEMPLATE_ID?.trim(),
+        ),
       }}
     />
   );
