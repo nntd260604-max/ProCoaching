@@ -45,7 +45,7 @@ export const PT_PROFILE = {
   ],
 
   ownerStatement:
-    'Mình là Ngô Nguyễn Thành Đạt — Founder tại ProCoaching, một Science-based lifter và Nutrition & Training Coach với hơn 3 năm kinh nghiệm. Mình trực tiếp đồng hành và tối ưu hóa hành trình thay đổi hình thể của bạn bằng những phương pháp đã được kiểm chứng.',
+    'Mình là Ngô Nguyễn Thành Đạt — Founder tại ProCoaching, Science-based lifter và Nutrition & Training Coach với hơn 3 năm kinh nghiệm. Mình trực tiếp đồng hành và tối ưu hóa hành trình thay đổi hình thể của bạn bằng những phương pháp đã được kiểm chứng.',
 
   corePillars: [
     {

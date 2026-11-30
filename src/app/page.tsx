@@ -35,7 +35,7 @@ export default function HomePage() {
               <span className="text-emerald-600">{PT_PROFILE.fullName}</span> — Founder tại{' '}
               {PT_PROFILE.brandName},
               <span className="block text-xl sm:text-2xl lg:text-[1.65rem] font-bold text-slate-700 mt-3 leading-snug">
-                một Science-based lifter và Nutrition &amp; Training Coach với hơn 3 năm kinh nghiệm.
+                Science-based lifter và Nutrition &amp; Training Coach với hơn 3 năm kinh nghiệm.
               </span>
             </h1>
 
