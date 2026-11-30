@@ -8,6 +8,7 @@ import { Loader2, MapPin, MessageCircle, Send, Sparkles, X } from 'lucide-react'
 import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
 import { useFunnel } from '@/context/FunnelContext';
 import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
+import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
 
 interface LeadCaptureFormProps {
   defaultSegment?: 'office' | 'student';
@@ -24,6 +25,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
   const [packageChoice, setPackageChoice] = useState<PackageId>('goi-cuu-non');
   const [goalNote, setGoalNote] = useState('');
   const [consentGiven, setConsentGiven] = useState(true);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,6 +68,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
         utmMedium: utm.utmMedium,
         utmCampaign: utm.utmCampaign,
         consentGiven: true as const,
+        turnstileToken,
         websiteUrl,
       };
 
@@ -295,6 +298,8 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                 .
               </span>
             </label>
+
+            <TurnstileWidget onToken={setTurnstileToken} />
 
             {errorMsg ? (
               <div

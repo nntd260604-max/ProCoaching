@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { FunnelProvider } from '@/context/FunnelContext';
 import { Navbar } from '@/components/layout/Navbar';
@@ -112,6 +113,7 @@ export default function RootLayout({
             <Footer />
           </div>
           <FloatingActions />
+          <Analytics />
         </FunnelProvider>
       </body>
     </html>

@@ -40,6 +40,7 @@ export const LeadSubmissionSchema = z.object({
   consentGiven: z.literal(true, {
     error: 'Vui lòng tích chọn đồng ý chính sách bảo mật dữ liệu trước khi gửi.',
   }),
+  turnstileToken: z.string().max(2048).optional().default(''),
   // Honeypot ẩn chống bot tự động (người thật sẽ luôn để trống)
   websiteUrl: z.string().max(200).optional().default(''),
 });

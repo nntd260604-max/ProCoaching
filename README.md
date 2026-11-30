@@ -1,22 +1,20 @@
-# ProCoaching — Hệ Thống Website 3D PT Freelancer Ngô Nguyễn Thành Đạt
+# ProCoaching — Hệ Thống Website 3D & CRM Quản Trị PT Ngô Nguyễn Thành Đạt
 
 Website chính thức: **https://procoaching-ngonguyenthanhdat.vercel.app/**  
+Trang quản trị CRM: **https://procoaching-ngonguyenthanhdat.vercel.app/admin**  
 Slogan thương hiệu: **`No Excuses - Just Lift`**
 
-## Kiến trúc Chuyên trang
+## Kiến trúc Hệ thống (Đã hoàn thành P0 + P1)
 
-- `/` — Trang chủ **ProCoaching** (Giới thiệu Founder Ngô Nguyễn Thành Đạt, phân nhánh đối tượng, Gói Cừu Non & Sư Tử, Công cụ tính TDEE theo bước chân hàng ngày).
-- `/dan-van-phong` — Lộ trình 1:1 cho Dân văn phòng kèm bài sàng lọc thói quen ngồi 30 giây.
-- `/sinh-vien` — Lộ trình 1:1 cho Sinh viên với trợ giá trực tiếp `-20%`.
-- `/cam-on` — Xác nhận đăng ký và sao chép nhanh tin nhắn kết nối Zalo `0962.708.054`.
-- `/chinh-sach-bao-mat` — Chính sách bảo mật dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.
+- **Public Funnels**: `/`, `/dan-van-phong`, `/sinh-vien`, `/cam-on`, `/chinh-sach-bao-mat`
+- **Admin CRM (`/admin` & `/admin/login`)**: Quản lý danh sách khách đăng ký (pipeline 5 trạng thái), lưu ghi chú tư vấn của Coach, bấm mở nhanh Zalo/Gọi, xem trạng thái kết nối hạ tầng và khởi tạo 7 bảng Database bằng 1 chạm.
+- **Database Schema (`src/db/schema.ts` & `drizzle/0000_init_procoaching.sql`)**: Postgres + Drizzle ORM gồm 7 bảng: `packages`, `leads`, `clients`, `enrollments`, `training_sessions`, `payments`, `progress_logs`.
 
-## Cấu hình Thông tin Trung tâm
+## Kích hoạt Database & Trang `/admin` trên Vercel trong 2 Phút
 
-Mọi thông tin cá nhân, SĐT Zalo, Facebook, địa chỉ phòng tập và đơn giá số/chuỗi của 2 gói tập nằm tại `src/data/pt-profile.ts`.
-
-## Kết nối Nhận Thông Báo Khách Đăng Ký Trên Vercel
-
-Vào **Vercel Dashboard → Project Settings → Environment Variables** và cài đặt:
-1. `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` (để nhận tin nhắn khách đăng ký ngay trên điện thoại).
-2. Hoặc `GOOGLE_SHEET_WEBHOOK_URL` và `GOOGLE_SHEET_WEBHOOK_SECRET` theo hướng dẫn đầu file `scripts/google-apps-script.js`.
+1. Vào **Vercel Dashboard → Dự án `procoaching-ngonguyenthanhdat` → Storage → Create Database → Neon Postgres** (Miễn phí) → Vercel tự gắn `DATABASE_URL`.
+2. Vào **Settings → Environment Variables**, thêm:
+   - `ADMIN_PASSWORD`: Mật khẩu quản trị do bạn tự đặt (ví dụ mật khẩu mạnh dài >= 12 ký tự).
+   - `AUTH_SECRET`: Một chuỗi ký tự ngẫu nhiên dài >= 32 ký tự để ký phiên đăng nhập.
+   - *(Tùy chọn)* `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`.
+3. Bấm **Redeploy**, sau đó truy cập `/admin`, đăng nhập và bấm nút **"Khởi Tạo Bảng Database Ngay"** 1 lần duy nhất!

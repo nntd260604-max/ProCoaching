@@ -9,7 +9,11 @@ export function FloatingActions() {
   const pathname = usePathname();
 
   // Không hiện thanh nổi ở trang Cảm ơn để tránh trùng nút chính
-  if (pathname === '/cam-on' || pathname === '/chinh-sach-bao-mat') {
+  if (
+    pathname === '/cam-on' ||
+    pathname === '/chinh-sach-bao-mat' ||
+    pathname.startsWith('/admin')
+  ) {
     return null;
   }
 

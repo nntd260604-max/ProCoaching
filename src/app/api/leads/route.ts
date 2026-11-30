@@ -1,61 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LeadSubmissionSchema } from '@/lib/validation';
 import { dispatchLeadNotifications } from '@/lib/notifications';
-
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 6;
-const MAX_TRACKED_IPS = 500;
-const ipSubmissionMap = new Map<string, number[]>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-
-  // Dọn dẹp bộ nhớ nếu Map vượt ngưỡng để tránh rò rỉ RAM
-  if (ipSubmissionMap.size > MAX_TRACKED_IPS) {
-    for (const [key, list] of ipSubmissionMap.entries()) {
-      const active = list.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-      if (active.length === 0) {
-        ipSubmissionMap.delete(key);
-      } else {
-        ipSubmissionMap.set(key, active);
-      }
-    }
-  }
-
-  const timestamps = ipSubmissionMap.get(ip) || [];
-  const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-
-  if (validTimestamps.length >= MAX_REQUESTS_PER_WINDOW) {
-    ipSubmissionMap.set(ip, validTimestamps);
-    return true;
-  }
-
-  validTimestamps.push(now);
-  ipSubmissionMap.set(ip, validTimestamps);
-  return false;
-}
-
-function isAllowedOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) {
-    // Cho phép server-side test hoặc trình duyệt cùng nguồn không gửi Origin
-    return true;
-  }
-  try {
-    const originUrl = new URL(origin);
-    const host = request.headers.get('host') || '';
-    if (originUrl.host === host) return true;
-    if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') return true;
-    if (originUrl.hostname.endsWith('.vercel.app')) return true;
-
-    const configuredSite = process.env.NEXT_PUBLIC_SITE_URL;
-    if (configuredSite && originUrl.host === new URL(configuredSite).host) return true;
-
-    return false;
-  } catch {
-    return false;
-  }
-}
+import { createLeadInDb } from '@/db/leads-repository';
+import {
+  checkRateLimit,
+  getClientIp,
+  isAllowedOrigin,
+  verifyTurnstileToken,
+} from '@/lib/security';
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,10 +18,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : 'local-client';
+    const clientIp = getClientIp(request);
+    const rateCheck = await checkRateLimit(`lead:${clientIp}`, 6, 600);
 
-    if (isRateLimited(clientIp)) {
+    if (!rateCheck.allowed) {
       return NextResponse.json(
         {
           ok: false,
@@ -88,24 +40,35 @@ export async function POST(request: NextRequest) {
     }
 
     const parsed = LeadSubmissionSchema.safeParse(rawBody);
-
     if (!parsed.success) {
       const firstError = parsed.error.issues[0]?.message || 'Thông tin đăng ký chưa hợp lệ.';
       return NextResponse.json({ ok: false, error: firstError }, { status: 400 });
     }
 
-    const result = await dispatchLeadNotifications(parsed.data);
+    // Xác thực Cloudflare Turnstile (tự kích hoạt khi đã cài TURNSTILE_SECRET_KEY)
+    const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, clientIp);
+    if (!turnstile.ok) {
+      return NextResponse.json({ ok: false, error: turnstile.error }, { status: 400 });
+    }
 
-    // Không lộ chi tiết cấu hình kênh nội bộ ra trình duyệt (chỉ trả boolean delivered)
+    // Bước 1: Ghi vào Postgres Database trước (nguồn sự thật bền vững số 1)
+    const dbResult = await createLeadInDb(parsed.data);
+
+    // Bước 2: Gửi thông báo song song Telegram + Google Sheets (bản sao phụ)
+    const notifyResult = await dispatchLeadNotifications(parsed.data);
+
+    const delivered = dbResult.status === 'saved' || notifyResult.delivered;
+
     return NextResponse.json({
       ok: true,
-      delivered: result.delivered,
+      delivered,
     });
   } catch {
     return NextResponse.json(
       {
         ok: false,
-        error: 'Không thể xử lý dữ liệu lúc này. Vui lòng nhắn trực tiếp qua Zalo để được hỗ trợ ngay.',
+        error:
+          'Không thể xử lý dữ liệu lúc này. Vui lòng nhắn trực tiếp qua Zalo để được hỗ trợ ngay.',
       },
       { status: 500 },
     );
