@@ -4,25 +4,38 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, UserCheck, X } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { PT_PROFILE } from '@/data/pt-profile';
-
-const FUNNEL_PATHS = new Set(['/', '/dan-van-phong', '/sinh-vien']);
+import { buildRegistrationUrl } from '@/lib/registration-params';
 
 export function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isHome = pathname === '/';
-  const ctaHref = FUNNEL_PATHS.has(pathname) ? '#dang-ky-tu-van' : '/#dang-ky-tu-van';
+  const ctaHref = buildRegistrationUrl({
+    segment: pathname === '/sinh-vien' ? 'student' : undefined,
+  });
 
   const navLinks = [
     { href: isHome ? '#ho-so' : '/#ho-so', label: 'Hồ sơ', matchPath: '/' },
-    { href: isHome ? '#nang-luc-chuyen-mon' : '/#nang-luc-chuyen-mon', label: 'Năng lực', matchPath: '' },
-    { href: isHome ? '#goi-huan-luyen' : '/#goi-huan-luyen', label: 'Gói tập 1:1', matchPath: '' },
+    {
+      href: isHome ? '#nang-luc-chuyen-mon' : '/#nang-luc-chuyen-mon',
+      label: 'Năng lực',
+      matchPath: '',
+    },
+    {
+      href: isHome ? '#lo-trinh-90-phut' : '/#lo-trinh-90-phut',
+      label: 'Lộ trình 90p',
+      matchPath: '',
+    },
+    {
+      href: isHome ? '#goi-huan-luyen' : '/#goi-huan-luyen',
+      label: 'Gói tập 1:1',
+      matchPath: '',
+    },
     { href: isHome ? '#cong-cu-tdee' : '/#cong-cu-tdee', label: 'Tính TDEE', matchPath: '' },
     { href: '/kien-thuc', label: 'Kiến thức', matchPath: '/kien-thuc' },
-    { href: '/dat-lich', label: 'Đặt lịch 90p', matchPath: '/dat-lich' },
   ];
 
   return (
@@ -71,20 +84,13 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
-          <Link
-            href="/hoc-vien/login"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-slate-200 text-xs font-bold transition-colors"
-            title="Đăng nhập Cổng Học Viên"
-          >
-            <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Học viên
-          </Link>
+        <div className="hidden lg:flex items-center shrink-0">
           <Link
             href={ctaHref}
-            className="btn-shimmer px-4 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-xs font-extrabold transition-all shadow-[0_4px_20px_rgba(16,185,129,0.3)]"
+            className="btn-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-xs font-extrabold transition-all shadow-[0_4px_20px_rgba(16,185,129,0.3)]"
           >
             Đăng Ký 1:1
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
@@ -110,20 +116,14 @@ export function Navbar() {
               {item.label}
             </Link>
           ))}
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            <Link
-              href="/hoc-vien/login"
-              onClick={() => setMobileOpen(false)}
-              className="block text-center py-3 rounded-2xl bg-white/10 text-white text-xs font-bold"
-            >
-              Cổng Học Viên
-            </Link>
+          <div className="pt-2">
             <Link
               href={ctaHref}
               onClick={() => setMobileOpen(false)}
-              className="block text-center py-3 rounded-2xl bg-emerald-500 text-slate-950 text-xs font-extrabold"
+              className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 text-xs font-extrabold"
             >
-              Đăng Ký Tập 1:1
+              Mở Trang Đăng Ký 1:1
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>

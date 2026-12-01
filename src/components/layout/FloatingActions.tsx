@@ -3,27 +3,22 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarCheck, MessageCircle } from 'lucide-react';
+import { ArrowRight, CalendarCheck, MessageCircle } from 'lucide-react';
 import { PT_PROFILE } from '@/data/pt-profile';
-
-const FUNNEL_PATHS = new Set(['/', '/dan-van-phong', '/sinh-vien']);
+import { buildRegistrationUrl } from '@/lib/registration-params';
 
 export function FloatingActions() {
   const pathname = usePathname();
 
-  // Không hiện thanh nổi ở trang Cảm ơn, Chính sách bảo mật, Admin, Cổng Học Viên & VietQR
-  if (
-    pathname === '/cam-on' ||
-    pathname === '/chinh-sach-bao-mat' ||
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/hoc-vien') ||
-    pathname.startsWith('/thanh-toan')
-  ) {
+  // Không hiện thanh nổi ở trang Chính sách bảo mật
+  if (pathname === '/chinh-sach-bao-mat') {
     return null;
   }
 
   const zaloUrl = `https://zalo.me/${PT_PROFILE.zaloPhone}`;
-  const ctaHref = FUNNEL_PATHS.has(pathname) ? '#dang-ky-tu-van' : '/#dang-ky-tu-van';
+  const ctaHref = buildRegistrationUrl({
+    segment: pathname === '/sinh-vien' ? 'student' : undefined,
+  });
 
   return (
     <>
@@ -43,7 +38,8 @@ export function FloatingActions() {
           className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 hover:bg-emerald-700 text-white text-sm font-bold shadow-lg shadow-slate-900/25 transition-all"
         >
           <CalendarCheck className="w-4 h-4 text-emerald-400" />
-          Đặt Lịch Tư Vấn 1:1
+          Đăng Ký Tập 1:1
+          <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
         </Link>
       </div>
 
@@ -64,7 +60,7 @@ export function FloatingActions() {
             className="col-span-7 py-3 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
           >
             <CalendarCheck className="w-4 h-4 shrink-0" />
-            Đăng Ký Tư Vấn 1:1
+            Đăng Ký Tập 1:1
           </Link>
         </div>
       </div>

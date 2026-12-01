@@ -21,10 +21,10 @@ export default function NotFound() {
             <Home className="w-4 h-4" /> Về Trang Chủ
           </Link>
           <Link
-            href="/dat-lich"
+            href="/dang-ky"
             className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-colors"
           >
-            <Calendar className="w-4 h-4" /> Đặt Lịch 90p
+            <Calendar className="w-4 h-4" /> Đăng Ký &amp; Lịch 90p
           </Link>
         </div>
         <div className="pt-1">

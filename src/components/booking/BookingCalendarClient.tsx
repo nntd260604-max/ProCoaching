@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Calendar, Clock, Loader2, MapPin, Send } from 'lucide-react';
 import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
+import { useFunnel } from '@/context/FunnelContext';
 import type { SlotCandidate } from '@/lib/booking-rules';
 import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
 import { trackConversionEvent } from '@/lib/analytics';
@@ -31,8 +32,13 @@ function buildNext14DaysVN(): { ymd: string; dayLabel: string; shortDate: string
   return list;
 }
 
-export function BookingCalendarClient() {
+interface BookingCalendarClientProps {
+  embedded?: boolean;
+}
+
+export function BookingCalendarClient({ embedded = false }: BookingCalendarClientProps) {
   const router = useRouter();
+  const { selectedPackageId, selectedSegment, diagnostic, setSelection } = useFunnel();
   const days = useMemo(() => buildNext14DaysVN(), []);
   const firstOpenDay = useMemo(() => days.find((d) => !d.isSun)?.ymd || days[0].ymd, [days]);
 
@@ -43,8 +49,8 @@ export function BookingCalendarClient() {
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [segment, setSegment] = useState<'office' | 'student'>('office');
-  const [packageId, setPackageId] = useState<PackageId>('goi-cuu-non');
+  const [segment, setSegment] = useState<'office' | 'student'>(selectedSegment);
+  const [packageId, setPackageId] = useState<PackageId>(selectedPackageId);
   const [note, setNote] = useState('');
   const [consentGiven, setConsentGiven] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -52,6 +58,14 @@ export function BookingCalendarClient() {
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+
+  useEffect(() => {
+    setSegment(selectedSegment);
+  }, [selectedSegment]);
+
+  useEffect(() => {
+    setPackageId(selectedPackageId);
+  }, [selectedPackageId]);
 
   useEffect(() => {
     let active = true;
@@ -110,7 +124,9 @@ export function BookingCalendarClient() {
           segment,
           selectedPackageId: packageId,
           startsAtIso: selectedSlot.startsAtIso,
-          note,
+          note: [diagnostic?.summary ? `[Chỉ số] ${diagnostic.summary}` : '', note.trim()]
+            .filter(Boolean)
+            .join(' | '),
           consentGiven: true,
           turnstileToken,
           websiteUrl,
@@ -160,23 +176,14 @@ export function BookingCalendarClient() {
     }
   };
 
-  return (
-    <section className="py-12 md:py-16 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <div className="text-center space-y-3">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-950 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-            <Calendar className="w-3.5 h-3.5" /> Đặt Lịch Trực Tiếp 1:1 • 90 Phút
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-            Chọn Khung Giờ Tập Thử &amp; Tư Vấn Cùng {PT_PROFILE.shortName}
-          </h1>
-          <p className="text-sm text-slate-600 inline-flex items-center justify-center gap-1.5">
-            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
-            {PT_PROFILE.address}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-[2rem] border border-slate-200 p-6 sm:p-8 shadow-xl space-y-8">
+  const calendarCard = (
+    <div
+      className={
+        embedded
+          ? 'bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-7'
+          : 'bg-white rounded-[2rem] border border-slate-200 p-6 sm:p-8 shadow-xl space-y-8'
+      }
+    >
           {/* Bước 1: Chọn Ngày */}
           <div className="space-y-3">
             <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
@@ -311,7 +318,10 @@ export function BookingCalendarClient() {
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setSegment('office')}
+                onClick={() => {
+                  setSegment('office');
+                  setSelection({ segment: 'office' });
+                }}
                 className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer ${
                   segment === 'office'
                     ? 'bg-slate-950 border-slate-950 text-white'
@@ -322,7 +332,10 @@ export function BookingCalendarClient() {
               </button>
               <button
                 type="button"
-                onClick={() => setSegment('student')}
+                onClick={() => {
+                  setSegment('student');
+                  setSelection({ segment: 'student' });
+                }}
                 className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer ${
                   segment === 'student'
                     ? 'bg-emerald-600 border-emerald-600 text-white'
@@ -338,7 +351,10 @@ export function BookingCalendarClient() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setPackageId(t.id)}
+                  onClick={() => {
+                    setPackageId(t.id);
+                    setSelection({ packageId: t.id });
+                  }}
                   className={`p-3 rounded-xl border text-left cursor-pointer ${
                     packageId === t.id
                       ? 'border-emerald-600 bg-emerald-50/70'
@@ -408,6 +424,29 @@ export function BookingCalendarClient() {
             </button>
           </form>
         </div>
+  );
+
+  if (embedded) {
+    return calendarCard;
+  }
+
+  return (
+    <section className="py-12 md:py-16 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-8">
+        <div className="text-center space-y-3">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-950 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+            <Calendar className="w-3.5 h-3.5" /> Đặt Lịch Trực Tiếp 1:1 • 90 Phút
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
+            Chọn Khung Giờ Tập Thử &amp; Tư Vấn Cùng {PT_PROFILE.shortName}
+          </h1>
+          <p className="text-sm text-slate-600 inline-flex items-center justify-center gap-1.5">
+            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+            {PT_PROFILE.address}
+          </p>
+        </div>
+
+        {calendarCard}
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import {
   Award,
   Clock,
@@ -180,21 +181,21 @@ const PROMO_ROW_2 = [
     badge: 'LINH HOẠT DÂN VĂN PHÒNG',
     title: 'Chủ Động Dời Lịch Tập Trước 4 Giờ',
     sub: 'Tự dời lịch dễ dàng qua Cổng Học Viên hoặc nhắn Zalo Đạt',
-    href: '#dang-ky-tu-van',
+    href: '/dang-ky?tab=schedule',
   },
   {
     icon: 'sparkles',
     badge: 'CỔNG HỌC VIÊN RIÊNG',
     title: 'Theo Dõi Biểu Đồ Cân Nặng, Vòng Eo & Macro',
     sub: 'Giáo án cá nhân hóa + Check-in tinh chỉnh hàng tuần',
-    href: '#dang-ky-tu-van',
+    href: '/dang-ky',
   },
   {
     icon: 'map',
     badge: 'ĐỊA ĐIỂM TẬP TRỰC TIẾP',
     title: '100 Bàu Bàng, Phường Thủ Dầu Một, TP.HCM',
     sub: 'Zalo hỗ trợ trực tiếp: 0962.708.054',
-    href: '#dang-ky-tu-van',
+    href: '/dang-ky',
   },
 ] as const;
 
@@ -292,7 +293,7 @@ export function PromoShowcaseBanner() {
             {[0, 1].map((dup) => (
               <div key={dup} className="flex items-stretch gap-4 pr-4 shrink-0">
                 {PROMO_ROW_2.map((item, idx) => (
-                  <a
+                  <Link
                     key={idx}
                     href={item.href}
                     className="group w-[300px] sm:w-[350px] shrink-0 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-emerald-400/50 backdrop-blur-md px-5 py-4 flex flex-col justify-between gap-2 transition-all duration-300 hover:-translate-y-0.5"
@@ -305,7 +306,7 @@ export function PromoShowcaseBanner() {
                       {item.title}
                     </div>
                     <div className="text-xs text-slate-400">{item.sub}</div>
-                  </a>
+                  </Link>
                 ))}
               </div>
             ))}

@@ -84,7 +84,7 @@ export default function KnowledgeListPage() {
               Tính TDEE Miễn Phí
             </Link>
             <Link
-              href="/dat-lich"
+              href="/dang-ky?tab=schedule"
               className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold"
             >
               <Calendar className="w-4 h-4" />

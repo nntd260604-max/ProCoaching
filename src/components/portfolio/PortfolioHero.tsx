@@ -96,7 +96,7 @@ export function PortfolioHero() {
             </a>
 
             <Link
-              href="/dat-lich"
+              href="/dang-ky?tab=schedule"
               className="inline-flex items-center gap-2 px-5 py-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm sm:text-base backdrop-blur-md transition-all hover:-translate-y-0.5"
             >
               <Calendar className="w-4 h-4 text-emerald-400" />

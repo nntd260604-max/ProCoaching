@@ -302,7 +302,7 @@ export function ExpertiseShowcase() {
                     Muốn trải nghiệm thử trực tiếp 1 buổi 90p tại 100 Bàu Bàng?
                   </span>
                   <Link
-                    href="/dat-lich"
+                    href="/dang-ky?tab=schedule"
                     className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-400 hover:text-emerald-300"
                   >
                     Chọn khung giờ tập thử <ArrowRight className="w-3.5 h-3.5" />

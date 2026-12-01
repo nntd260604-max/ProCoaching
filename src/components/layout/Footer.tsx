@@ -58,6 +58,9 @@ export function Footer() {
           <Link href="/kien-thuc" className="hover:text-emerald-400">
             Kiến thức
           </Link>
+          <Link href="/dang-ky" className="text-emerald-400 hover:text-emerald-300 font-bold">
+            Đăng Ký 1:1
+          </Link>
           <Link href="/dat-lich" className="hover:text-emerald-400">
             Đặt lịch 90p
           </Link>

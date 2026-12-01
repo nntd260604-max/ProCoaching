@@ -11,7 +11,7 @@ import { CoachingPackages } from '@/components/sections/CoachingPackages';
 import { TdeeCalculator } from '@/components/interactive/TdeeCalculator';
 import { RealTestimonialsSection } from '@/components/sections/RealTestimonialsSection';
 import { ProcessAndFaq } from '@/components/sections/ProcessAndFaq';
-import { LeadCaptureForm } from '@/components/interactive/LeadCaptureForm';
+import { PortfolioFinalCta } from '@/components/portfolio/PortfolioFinalCta';
 
 export const revalidate = 300;
 
@@ -45,11 +45,11 @@ export default function HomePage() {
       {/* 9. CÂU HỎI THƯỜNG GẶP */}
       <ProcessAndFaq priorityCategory="general" />
 
-      {/* 10. DẢI SLOGAN ÁNH KIM TRƯỚC FORM CHỐT */}
+      {/* 10. DẢI SLOGAN ÁNH KIM TRƯỚC KHỐI CHUYỂN SANG TRANG ĐĂNG KÝ */}
       <HorizontalSloganBanner direction="right" variant="emerald" />
 
-      {/* 11. ĐĂNG KÝ GÓI TẬP 1:1 — GỬI THẲNG HỒ SƠ VÀO /ADMIN CRM */}
-      <LeadCaptureForm defaultSegment="office" />
+      {/* 11. KHỐI KẾT THUẦN PORTFOLIO — CHUYỂN MƯỢT SANG WEB APP ĐĂNG KÝ (/dang-ky) */}
+      <PortfolioFinalCta defaultSegment="office" />
     </>
   );
 }

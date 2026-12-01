@@ -177,7 +177,7 @@ export default async function ArticleDetailPage(context: {
               <Calculator className="w-4 h-4 text-emerald-400" /> Tính TDEE
             </Link>
             <Link
-              href="/dat-lich"
+              href="/dang-ky?tab=schedule"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold"
             >
               <Calendar className="w-4 h-4" /> Đặt Lịch 90p

@@ -14,12 +14,17 @@ import { normalizeVietnamesePhone, VIETNAMESE_PHONE_REGEX } from '@/lib/validati
 
 interface LeadCaptureFormProps {
   defaultSegment?: 'office' | 'student';
+  embedded?: boolean;
 }
 
-export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormProps) {
+export function LeadCaptureForm({
+  defaultSegment = 'office',
+  embedded = false,
+}: LeadCaptureFormProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { selectedPackageId, selectedSegment, diagnostic, utm, clearDiagnostic } = useFunnel();
+  const { selectedPackageId, selectedSegment, diagnostic, utm, setSelection, clearDiagnostic } =
+    useFunnel();
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -196,13 +201,8 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
     }
   };
 
-  return (
-    <Scroll3DSection id="dang-ky-tu-van" className="py-16 md:py-24 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto">
-        <Tilt3DCard
-          intensity={6}
-          className="rounded-[2.25rem] bg-white border border-slate-200 p-6 sm:p-10 shadow-2xl shadow-slate-900/10"
-        >
+  const formCardBody = (
+    <>
           <div className="flex items-center gap-3.5 pb-6 border-b border-slate-100">
             <div className="relative w-12 h-12 rounded-2xl overflow-hidden border border-slate-200 shrink-0">
               <Image
@@ -305,7 +305,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setSegment('office')}
+                onClick={() => {
+                  setSegment('office');
+                  setSelection({ segment: 'office' });
+                }}
                 className={`py-3 rounded-2xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   segment === 'office'
                     ? 'bg-slate-950 border-slate-950 text-white'
@@ -316,7 +319,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
               </button>
               <button
                 type="button"
-                onClick={() => setSegment('student')}
+                onClick={() => {
+                  setSegment('student');
+                  setSelection({ segment: 'student' });
+                }}
                 className={`py-3 rounded-2xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   segment === 'student'
                     ? 'bg-emerald-600 border-emerald-600 text-white'
@@ -335,7 +341,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setPackageChoice(t.id)}
+                    onClick={() => {
+                      setPackageChoice(t.id);
+                      setSelection({ packageId: t.id });
+                    }}
                     className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                       active
                         ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600'
@@ -467,6 +476,28 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
               )}
             </button>
           </form>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div
+        id="dang-ky-tu-van"
+        className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm"
+      >
+        {formCardBody}
+      </div>
+    );
+  }
+
+  return (
+    <Scroll3DSection id="dang-ky-tu-van" className="py-16 md:py-24 px-4 sm:px-6">
+      <div className="max-w-2xl mx-auto">
+        <Tilt3DCard
+          intensity={6}
+          className="rounded-[2.25rem] bg-white border border-slate-200 p-6 sm:p-10 shadow-2xl shadow-slate-900/10"
+        >
+          {formCardBody}
         </Tilt3DCard>
       </div>
     </Scroll3DSection>
