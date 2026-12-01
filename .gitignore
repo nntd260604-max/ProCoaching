@@ -1,8 +1,15 @@
 node_modules/
+apps/*/node_modules/
 .next/
+apps/*/.next/
 out/
+apps/*/out/
 .env
 .env.local
+apps/*/.env
+apps/*/.env.local
 data/*.jsonl
+apps/*/data/*.jsonl
 *.tsbuildinfo
 next-env.d.ts
+apps/*/next-env.d.ts

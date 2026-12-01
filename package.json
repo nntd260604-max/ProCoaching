@@ -1,40 +1,17 @@
 {
-  "name": "pt-freelancer-landing-system",
-  "version": "1.0.0",
+  "name": "procoaching-platform",
+  "version": "2.0.0",
   "private": true,
+  "description": "Monorepo chứa 2 trang web độc lập của ProCoaching (Ngô Nguyễn Thành Đạt): apps/portfolio và apps/coaching-app",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "tsc --noEmit",
-    "test": "vitest run",
-    "db:push": "drizzle-kit push",
-    "db:generate": "drizzle-kit generate"
-  },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
-    "@upstash/ratelimit": "^2.2.4",
-    "@upstash/redis": "^1.41.1",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/blob": "^2.9.0",
-    "drizzle-orm": "^0.45.4",
-    "lucide-react": "^1.84.0",
-    "motion": "^14.14.0",
-    "next": "^16.4.6",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "drizzle-kit": "^0.31.11",
-    "postcss": "^8.5.34",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "install:all": "npm --prefix apps/portfolio install && npm --prefix apps/coaching-app install",
+    "dev:portfolio": "npm --prefix apps/portfolio run dev",
+    "dev:app": "npm --prefix apps/coaching-app run dev",
+    "test:portfolio": "npm --prefix apps/portfolio test",
+    "test:app": "npm --prefix apps/coaching-app test",
+    "test:all": "npm --prefix apps/portfolio test && npm --prefix apps/coaching-app test",
+    "build:portfolio": "npm --prefix apps/portfolio run build",
+    "build:app": "npm --prefix apps/coaching-app run build",
+    "build:all": "npm --prefix apps/portfolio run build && npm --prefix apps/coaching-app run build"
   }
 }

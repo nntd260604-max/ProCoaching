@@ -1,22 +1,55 @@
-# ProCoaching — Hệ Thống Website 3D & Nền Tảng Vận Hành PT 1:1 (Ngô Nguyễn Thành Đạt)
+# ProCoaching — Hệ Thống 2 Trang Web Độc Lập
 
-- **Website chính thức:** https://procoaching-ngonguyenthanhdat.vercel.app/
-- **Đặt lịch tập thử 90 phút:** https://procoaching-ngonguyenthanhdat.vercel.app/dat-lich
-- **Cổng Học Viên:** https://procoaching-ngonguyenthanhdat.vercel.app/hoc-vien/login
-- **Trung tâm điều hành CRM (Coach):** https://procoaching-ngonguyenthanhdat.vercel.app/admin
-- **Chuyên mục Kiến thức khoa học:** https://procoaching-ngonguyenthanhdat.vercel.app/kien-thuc
-- **Slogan thương hiệu:** `No Excuses - Just Lift`
+Dự án của **Ngô Nguyễn Thành Đạt** (`Founder tại ProCoaching • No Excuses - Just Lift`) được tổ chức thành **2 ứng dụng Next.js 16 hoàn toàn độc lập** trong cùng một repository để triển khai thành **2 trang web riêng biệt trên Vercel**:
 
-## Kiến trúc Toàn diện (Hoàn thành 100% Roadmap P0 → P4)
+| Ứng dụng | Thư mục | Mục đích | Cơ sở dữ liệu | Cổng Local |
+| :--- | :--- | :--- | :--- | :--- |
+| **Web 1 — Portfolio Cá Nhân** | `apps/portfolio` | Giới thiệu bản thân, năng lực khoa học, lộ trình 90p, bảng giá gói Cừu Non / Sư Tử (-20% SV), tính TDEE, blog kiến thức SEO | **Không dùng DB** (100% tĩnh/SSG) | `http://localhost:3000` |
+| **Web 2 — Web App Đăng Ký & Lịch Tập Ăn Uống** | `apps/coaching-app` | Đăng ký gói tập 1:1, chọn khung giờ tập thử 90p, VietQR, **Cổng Học Viên** (lịch tập, giáo án, thực đơn Macro, tiến độ), **Coach Admin CRM & Quick Plan Builder** | **Neon Postgres** (Drizzle ORM) | `http://localhost:3001` |
 
-- **P0 — Bảo mật, Pháp lý Nghị định 13/2023 & SEO:** Form thu Lead có tích chọn đồng ý bảo mật, chống formula injection trên Sheets, dynamic OG image, JSON-LD `SportsActivityLocation` & `Person`, canonicals, `prefers-reduced-motion`, HTTP Security Headers.
-- **P1 — Postgres Database, Admin CRM & Bảo mật nâng cao:** Neon Postgres + Drizzle ORM, đăng nhập `/admin` ký HMAC-SHA256 fail-closed + khóa sau 5 lần sai, Upstash Redis rate limit + Cloudflare Turnstile, CSP + HSTS, `@vercel/analytics`.
-- **P2 — Vận hành Kinh doanh Thực tế:** Đặt lịch 90 phút `/dat-lich` chống trùng ca, quản lý Học viên & xác minh thẻ Sinh viên (-20%), điểm danh trừ buổi tự động, hóa đơn VietQR `/thanh-toan/[code]` + Webhook đối soát SePay/PayOS, Vercel Cron nhắc lịch 07:00 sáng hàng ngày.
-- **P3 — Cổng Học Viên (`/hoc-vien`) & Giữ Chân:** Đăng nhập SĐT + PIN 6 số, tự dời lịch tuân thủ luật báo trước ≥ 4 tiếng, nhật ký cân nặng/vòng eo + biểu đồ SVG + upload ảnh tiến độ riêng tư (`@vercel/blob`), xem Giáo án & Macro Coach giao, gửi Check-in hàng tuần và nhận phản hồi từ Coach.
-- **P4 — Tăng trưởng & Tự động hóa:** Cảm nhận học viên thật có xác nhận xin phép & Coach duyệt (ẩn hoàn toàn khi trống), Cookie Consent + Meta Pixel / GA4 + thống kê UTM, chuyên mục SEO `/kien-thuc`, cổng nhắc lịch Zalo OA/ZNS và hệ thống Mã ưu đãi / Giới thiệu bạn bè.
+---
 
-## Kích hoạt Hệ thống trên Vercel
+## 1. Chạy song song 2 trang web ở máy Local
 
-1. Vào **Vercel Dashboard → Dự án `procoaching-ngonguyenthanhdat` → Storage → Create Database → Neon Postgres** (Miễn phí) → Vercel tự gắn `DATABASE_URL`.
-2. Vào **Settings → Environment Variables**, cấu hình các biến cần thiết theo mẫu trong file `.env.example` (bắt buộc tối thiểu: `DATABASE_URL`, `ADMIN_PASSWORD`, `AUTH_SECRET`).
-3. Bấm **Redeploy**, sau đó truy cập `/admin`, đăng nhập và bấm nút **"Khởi Tạo 13 Bảng Database Ngay"** 1 lần duy nhất!
+Mở 2 cửa sổ terminal tại thư mục gốc:
+
+```bash
+# Terminal 1 — Chạy Web 1 (Portfolio) tại http://localhost:3000
+npm run dev:portfolio
+
+# Terminal 2 — Chạy Web 2 (Web App Đăng ký & Lịch tập ăn uống) tại http://localhost:3001
+npm run dev:app
+```
+
+Khi chạy local, bấm **Đăng Ký 1:1 / Chọn Gói / Đính kèm TDEE** trên `localhost:3000` sẽ tự động chuyển sang `localhost:3001/dang-ky?...` kèm đầy đủ gói tập, ưu đãi sinh viên và chỉ số TDEE.
+
+Chạy toàn bộ kiểm thử & build cho cả 2 trang web:
+
+```bash
+npm run test:all
+npm run build:all
+```
+
+---
+
+## 2. Triển khai thành 2 Project Vercel hoàn toàn riêng biệt
+
+### Bước A — Cập nhật Project Vercel 1 (`procoaching-ngonguyenthanhdat.vercel.app`) thành Web 1 (Portfolio)
+1. Mở **Vercel Dashboard → Project `procoaching-ngonguyenthanhdat` → Settings → General**.
+2. Ở mục **Root Directory**, nhấn **Edit**, điền: `apps/portfolio` rồi **Save**.
+3. Sau khi có link của Project 2 ở Bước B, vào **Settings → Environment Variables** thêm:
+   - `NEXT_PUBLIC_SITE_URL` = `https://procoaching-ngonguyenthanhdat.vercel.app`
+   - `NEXT_PUBLIC_COACHING_APP_URL` = `<URL của Project 2>` (VD: `https://procoaching-app.vercel.app`)
+4. Nhấn **Redeploy**.
+
+### Bước B — Tạo Project Vercel 2 cho Web 2 (Web App Đăng Ký & Lịch Tập Ăn Uống)
+1. Tại **Vercel Dashboard**, bấm **Add New → Project → Import** repo `nntd260604-max/ProCoaching`.
+2. Đặt **Project Name** (VD: `procoaching-app`).
+3. Ở mục **Root Directory**, chọn: `apps/coaching-app`.
+4. Thêm các biến môi trường bắt buộc trong **Environment Variables** (lấy từ Project 1 cũ):
+   - `DATABASE_URL` (chuỗi Neon Postgres hiện tại — giữ nguyên toàn bộ 13+ bảng dữ liệu)
+   - `ADMIN_PASSWORD` (mật khẩu mạnh đăng nhập `/admin`)
+   - `AUTH_SECRET` (chuỗi bí mật >= 32 ký tự ký phiên đăng nhập)
+   - `NEXT_PUBLIC_PORTFOLIO_URL` = `https://procoaching-ngonguyenthanhdat.vercel.app`
+   - `NEXT_PUBLIC_SITE_URL` = `https://procoaching-app.vercel.app` *(đổi đúng theo domain Vercel cấp cho Project 2)*
+5. Nhấn **Deploy**. Xong quay lại Bước A điền `NEXT_PUBLIC_COACHING_APP_URL` vào Project 1 và **Redeploy**.
