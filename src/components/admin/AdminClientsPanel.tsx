@@ -13,19 +13,28 @@ import {
   Plus,
   QrCode,
   RefreshCw,
-  Save,
   UserPlus,
 } from 'lucide-react';
 import type { ClientWithDetails } from '@/db/operations-repository';
+import type { PlanTemplateItem } from '@/data/plan-templates';
 import { COACHING_TIERS, PackageId } from '@/data/pt-profile';
+import { AdminPlanBuilder } from './AdminPlanBuilder';
 
 interface AdminClientsPanelProps {
   clients: ClientWithDetails[];
+  customTemplates: PlanTemplateItem[];
+  onTemplatesChange: (next: PlanTemplateItem[]) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
-export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsPanelProps) {
+export function AdminClientsPanel({
+  clients,
+  customTemplates,
+  onTemplatesChange,
+  onRefresh,
+  onToast,
+}: AdminClientsPanelProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -40,65 +49,8 @@ export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsP
   const [applyStudentDiscount, setApplyStudentDiscount] = useState(false);
   const [markPaidImmediately, setMarkPaidImmediately] = useState(false);
 
-  // Form giao Giáo án & Macro (P3.3)
+  // Mở trình soạn nhanh Giáo án & Macro (Combo 1+2+3)
   const [planClientId, setPlanClientId] = useState<string | null>(null);
-  const [tdeeTargetKcal, setTdeeTargetKcal] = useState('');
-  const [proteinG, setProteinG] = useState('');
-  const [carbsG, setCarbsG] = useState('');
-  const [fatG, setFatG] = useState('');
-  const [workoutPlanText, setWorkoutPlanText] = useState('');
-  const [nutritionPlanText, setNutritionPlanText] = useState('');
-
-  const openPlanEditor = (client: ClientWithDetails) => {
-    if (planClientId === client.id) {
-      setPlanClientId(null);
-      return;
-    }
-    setPlanClientId(client.id);
-    setAssignClientId(null);
-    setTdeeTargetKcal(client.plan?.tdeeTargetKcal ? String(client.plan.tdeeTargetKcal) : '');
-    setProteinG(client.plan?.proteinG ? String(client.plan.proteinG) : '');
-    setCarbsG(client.plan?.carbsG ? String(client.plan.carbsG) : '');
-    setFatG(client.plan?.fatG ? String(client.plan.fatG) : '');
-    setWorkoutPlanText(client.plan?.workoutPlanText || '');
-    setNutritionPlanText(client.plan?.nutritionPlanText || '');
-  };
-
-  const handleSavePlan = async (e: React.FormEvent, clientId: string) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const parseIntOrNull = (val: string) => {
-        const trimmed = val.trim();
-        if (!trimmed) return null;
-        const n = Number.parseInt(trimmed, 10);
-        return Number.isFinite(n) ? n : null;
-      };
-
-      const res = await fetch(`/api/admin/clients/${clientId}/plan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tdeeTargetKcal: parseIntOrNull(tdeeTargetKcal),
-          proteinG: parseIntOrNull(proteinG),
-          carbsG: parseIntOrNull(carbsG),
-          fatG: parseIntOrNull(fatG),
-          workoutPlanText,
-          nutritionPlanText,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        onToast('Đã lưu Giáo án & Macro lên Cổng Học Viên!');
-        setPlanClientId(null);
-        await onRefresh();
-      } else {
-        onToast(data.error || 'Không thể lưu giáo án (kiểm tra lại chỉ số kcal/macro).');
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleRegeneratePin = async (client: ClientWithDetails) => {
     if (!window.confirm(`Cấp lại mã PIN 6 số mới cho học viên "${client.fullName}"?`)) {
@@ -253,7 +205,7 @@ export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsP
             Học Viên Chính Thức, Cổng HV &amp; Gói Tập ({clients.length})
           </h2>
           <p className="text-xs text-slate-500">
-            Quản lý số buổi còn lại, mã PIN đăng nhập /hoc-vien, giao giáo án Macro và tạo link VietQR.
+            Quản lý số buổi còn lại, mã PIN đăng nhập /hoc-vien, soạn nhanh Giáo án/Macro 1 chạm và tạo link VietQR.
           </p>
         </div>
         <button
@@ -425,7 +377,10 @@ export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsP
                     </a>
                     <button
                       type="button"
-                      onClick={() => openPlanEditor(c)}
+                      onClick={() => {
+                        setPlanClientId(isEditingPlan ? null : c.id);
+                        setAssignClientId(null);
+                      }}
                       className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${
                         isEditingPlan
                           ? 'bg-indigo-600 text-white border-indigo-600'
@@ -450,125 +405,17 @@ export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsP
                   </div>
                 </div>
 
-                {/* Form giao Giáo Án & Macro (P3.3) */}
+                {/* Trình Soạn Nhanh Giáo Án & Macro (Combo 1: Mẫu + 2: TDEE Auto-fill + 3: Clone) */}
                 {isEditingPlan ? (
-                  <form
-                    onSubmit={(e) => handleSavePlan(e, c.id)}
-                    className="p-4 sm:p-5 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs sm:text-sm font-extrabold text-indigo-950">
-                        Giao Giáo Án Tập &amp; Macro Dinh Dưỡng cho {c.fullName}
-                      </div>
-                      <span className="text-[11px] font-semibold text-indigo-700">
-                        Hiển thị trực tiếp trên /hoc-vien
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Mục tiêu Calo (kcal)
-                        </label>
-                        <input
-                          type="number"
-                          min={1000}
-                          max={6000}
-                          placeholder="VD: 1950"
-                          value={tdeeTargetKcal}
-                          onChange={(e) => setTdeeTargetKcal(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-xs outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Protein (g)
-                        </label>
-                        <input
-                          type="number"
-                          min={30}
-                          max={400}
-                          placeholder="VD: 145"
-                          value={proteinG}
-                          onChange={(e) => setProteinG(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-xs outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Carbs (g)
-                        </label>
-                        <input
-                          type="number"
-                          min={30}
-                          max={800}
-                          placeholder="VD: 200"
-                          value={carbsG}
-                          onChange={(e) => setCarbsG(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-xs outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Fat (g)
-                        </label>
-                        <input
-                          type="number"
-                          min={20}
-                          max={250}
-                          placeholder="VD: 60"
-                          value={fatG}
-                          onChange={(e) => setFatG(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-xs outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Lịch tập &amp; bài tập chi tiết (Upper/Lower, Push/Pull/Legs...)
-                        </label>
-                        <textarea
-                          rows={5}
-                          placeholder="Buổi 1 (Upper): Incline DB Press 3x8-10, Lat Pulldown 3x10-12..."
-                          value={workoutPlanText}
-                          onChange={(e) => setWorkoutPlanText(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Gợi ý thực đơn linh hoạt &amp; bước chân NEAT
-                        </label>
-                        <textarea
-                          rows={5}
-                          placeholder="Mục tiêu 8.000 bước/ngày. Cơm trưa văn phòng ưu tiên 150g ức gà/thịt nạc..."
-                          value={nutritionPlanText}
-                          onChange={(e) => setNutritionPlanText(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                        Lưu Giáo Án Lên Cổng HV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPlanClientId(null)}
-                        className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                      >
-                        Đóng
-                      </button>
-                    </div>
-                  </form>
+                  <AdminPlanBuilder
+                    client={c}
+                    allClients={clients}
+                    customTemplates={customTemplates}
+                    onTemplatesChange={onTemplatesChange}
+                    onSaved={onRefresh}
+                    onClose={() => setPlanClientId(null)}
+                    onToast={onToast}
+                  />
                 ) : null}
 
                 {/* Form gán gói tập inline */}

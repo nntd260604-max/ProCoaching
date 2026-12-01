@@ -17,6 +17,7 @@ import {
   getUtmAttributionSummary,
   listPromoCodesForAdmin,
 } from '@/db/growth-repository';
+import { listCustomPlanTemplates } from '@/db/templates-repository';
 import { isTurnstileConfigured, isUpstashConfigured } from '@/lib/security';
 import { getVietQrConfig } from '@/lib/vietqr';
 import {
@@ -47,6 +48,7 @@ export default async function AdminPage() {
     testimonialsRes,
     utmRes,
     promosRes,
+    customTemplatesRes,
   ] = dbConfigured
     ? await Promise.all([
         listLeadsFromDb(200),
@@ -57,10 +59,12 @@ export default async function AdminPage() {
         listAllTestimonialsForAdmin(),
         getUtmAttributionSummary(),
         listPromoCodesForAdmin(),
+        listCustomPlanTemplates(),
       ])
     : [
         { ok: false, rows: [], needsBootstrap: false, error: null },
         { ok: false, clients: [] },
+        [],
         [],
         [],
         [],
@@ -97,6 +101,7 @@ export default async function AdminPage() {
       initialTestimonials={testimonialsRes}
       initialUtmSummary={utmRes}
       initialPromos={promosRes}
+      initialCustomTemplates={customTemplatesRes}
       initialNeedsBootstrap={Boolean(listRes.needsBootstrap)}
       initialDbError={listRes.ok ? null : listRes.error || null}
       systemStatus={{

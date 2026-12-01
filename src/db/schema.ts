@@ -265,6 +265,23 @@ export const promoCodes = pgTable('promo_codes', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Thư viện Mẫu Giáo Án & Thực Đơn do Coach tự lưu để tái sử dụng 1 chạm
+ */
+export const planTemplates = pgTable('plan_templates', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().default('both'), // 'workout' | 'nutrition' | 'both'
+  category: text('category').notNull().default('general'), // 'office' | 'student' | 'general'
+  tdeeTargetKcal: integer('tdee_target_kcal'),
+  proteinG: integer('protein_g'),
+  carbsG: integer('carbs_g'),
+  fatG: integer('fat_g'),
+  workoutPlanText: text('workout_plan_text').notNull().default(''),
+  nutritionPlanText: text('nutrition_plan_text').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type LeadRow = typeof leads.$inferSelect;
 export type ClientRow = typeof clients.$inferSelect;
 export type EnrollmentRow = typeof enrollments.$inferSelect;
@@ -276,3 +293,4 @@ export type ClientPlanRow = typeof clientPlans.$inferSelect;
 export type WeeklyCheckinRow = typeof weeklyCheckins.$inferSelect;
 export type TestimonialRow = typeof testimonials.$inferSelect;
 export type PromoCodeRow = typeof promoCodes.$inferSelect;
+export type PlanTemplateRow = typeof planTemplates.$inferSelect;

@@ -22,6 +22,7 @@ import {
 import type { LeadStatus } from '@/db/schema';
 import type { ClientWithDetails, SessionWithClient } from '@/db/operations-repository';
 import type { UtmSummaryRow } from '@/db/growth-repository';
+import type { PlanTemplateItem } from '@/data/plan-templates';
 import { AdminClientsPanel } from './AdminClientsPanel';
 import { AdminSchedulePanel, SerializedTrialBooking } from './AdminSchedulePanel';
 import {
@@ -70,6 +71,7 @@ interface AdminLeadsDashboardProps {
   initialTestimonials: AdminTestimonialItem[];
   initialUtmSummary: UtmSummaryRow[];
   initialPromos: AdminPromoItem[];
+  initialCustomTemplates: PlanTemplateItem[];
   initialNeedsBootstrap: boolean;
   initialDbError: string | null;
   systemStatus: SystemHealth;
@@ -93,6 +95,7 @@ export function AdminLeadsDashboard({
   initialTestimonials,
   initialUtmSummary,
   initialPromos,
+  initialCustomTemplates,
   initialNeedsBootstrap,
   initialDbError,
   systemStatus,
@@ -107,6 +110,7 @@ export function AdminLeadsDashboard({
   const [testimonials, setTestimonials] = useState<AdminTestimonialItem[]>(initialTestimonials);
   const [utmSummary, setUtmSummary] = useState<UtmSummaryRow[]>(initialUtmSummary);
   const [promos, setPromos] = useState<AdminPromoItem[]>(initialPromos);
+  const [customTemplates, setCustomTemplates] = useState<PlanTemplateItem[]>(initialCustomTemplates);
   const [needsBootstrap, setNeedsBootstrap] = useState(initialNeedsBootstrap);
   const [dbError, setDbError] = useState<string | null>(initialDbError);
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
@@ -128,11 +132,12 @@ export function AdminLeadsDashboard({
   const handleRefreshAll = async () => {
     setRefreshing(true);
     try {
-      const [leadsRes, clientsRes, sessionsRes, growthRes] = await Promise.all([
+      const [leadsRes, clientsRes, sessionsRes, growthRes, tplRes] = await Promise.all([
         fetch('/api/admin/leads', { cache: 'no-store' }).then((r) => r.json()),
         fetch('/api/admin/clients', { cache: 'no-store' }).then((r) => r.json()),
         fetch('/api/admin/sessions', { cache: 'no-store' }).then((r) => r.json()),
         fetch('/api/admin/growth', { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/admin/plan-templates', { cache: 'no-store' }).then((r) => r.json()),
       ]);
       if (leadsRes.ok) {
         setLeads(leadsRes.leads || []);
@@ -151,6 +156,9 @@ export function AdminLeadsDashboard({
         setTestimonials(growthRes.testimonials || []);
         setUtmSummary(growthRes.utmSummary || []);
         setPromos(growthRes.promos || []);
+      }
+      if (tplRes.ok) {
+        setCustomTemplates(tplRes.templates || []);
       }
     } finally {
       setRefreshing(false);
@@ -652,6 +660,8 @@ export function AdminLeadsDashboard({
       {activeTab === 'clients' ? (
         <AdminClientsPanel
           clients={clients}
+          customTemplates={customTemplates}
+          onTemplatesChange={setCustomTemplates}
           onRefresh={handleRefreshAll}
           onToast={showToast}
         />
