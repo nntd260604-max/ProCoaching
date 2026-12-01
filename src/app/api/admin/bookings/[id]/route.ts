@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession } from '@/lib/admin-auth';
-import { isAllowedOrigin } from '@/lib/security';
+import { isAllowedOrigin, parseJsonBody } from '@/lib/security';
 import { TRIAL_BOOKING_STATUSES } from '@/db/schema';
 import { updateTrialBookingStatus } from '@/db/operations-repository';
 
@@ -26,7 +26,10 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: 'ID lịch hẹn không hợp lệ.' }, { status: 400 });
   }
 
-  const body = await request.json();
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
   const parsed = PatchBookingSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'Trạng thái không hợp lệ.' }, { status: 400 });

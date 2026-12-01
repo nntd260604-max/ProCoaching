@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
+  AlertCircle,
   BookOpen,
   Calendar,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   Loader2,
@@ -16,7 +18,12 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import type { PortalBundle } from '@/db/portal-repository';
-import { STANDARD_VN_SLOTS, buildVnDateTime, canRescheduleSession } from '@/lib/booking-rules';
+import {
+  STANDARD_VN_SLOTS,
+  buildVnDateTime,
+  canRescheduleSession,
+  isValidYmdDate,
+} from '@/lib/booking-rules';
 import { ProgressChart } from './ProgressChart';
 
 interface ClientPortalDashboardProps {
@@ -26,11 +33,16 @@ interface ClientPortalDashboardProps {
 export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
   const router = useRouter();
   const [tab, setTab] = useState<'schedule' | 'progress' | 'plan' | 'checkin'>('schedule');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
 
   // State tự dời lịch 4h
-  const todayVN = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const todayVN = useMemo(
+    () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    [],
+  );
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const [newDateYmd, setNewDateYmd] = useState(todayVN);
   const [newSlotIdx, setNewSlotIdx] = useState(7);
@@ -41,6 +53,7 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
   const [waistCm, setWaistCm] = useState('');
   const [logNotes, setLogNotes] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [progressError, setProgressError] = useState('');
 
   // State check-in tuần
   const [sleepHours, setSleepHours] = useState(7);
@@ -55,10 +68,18 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
   );
   const [reviewContent, setReviewContent] = useState('');
   const [reviewConsent, setReviewConsent] = useState(false);
+  const [reviewError, setReviewError] = useState('');
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4500);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ type, text });
+    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
   };
 
   const handleLogout = async () => {
@@ -68,23 +89,35 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
   };
 
   const handleRescheduleSubmit = async (sessionId: string) => {
+    if (!isValidYmdDate(newDateYmd)) {
+      showToast('Vui lòng chọn ngày dời lịch hợp lệ (YYYY-MM-DD).', 'error');
+      return;
+    }
+
     const slot = STANDARD_VN_SLOTS[newSlotIdx] || STANDARD_VN_SLOTS[0];
-    const newStartsAtIso = buildVnDateTime(newDateYmd, slot.hour, slot.minute).toISOString();
+    const targetDate = buildVnDateTime(newDateYmd, slot.hour, slot.minute);
+    if (Number.isNaN(targetDate.getTime())) {
+      showToast('Ngày hoặc khung giờ mới không hợp lệ.', 'error');
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await fetch(`/api/client/sessions/${sessionId}/reschedule`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newStartsAtIso }),
+        body: JSON.stringify({ newStartsAtIso: targetDate.toISOString() }),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         setRescheduleId(null);
-        showToast('Đã dời buổi tập thành công và báo ngay cho Thành Đạt!');
+        showToast('Đã dời buổi tập thành công và báo ngay cho Thành Đạt!', 'success');
         router.refresh();
       } else {
-        showToast(data.error || 'Không thể dời buổi tập.');
+        showToast(data.error || 'Không thể dời buổi tập.', 'error');
       }
+    } catch {
+      showToast('Lỗi kết nối khi dời buổi tập.', 'error');
     } finally {
       setBusy(false);
     }
@@ -92,13 +125,24 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
 
   const handleAddProgress = async (e: React.FormEvent) => {
     e.preventDefault();
+    setProgressError('');
+
+    if (!isValidYmdDate(logDate)) {
+      setProgressError('Vui lòng chọn ngày ghi nhận hợp lệ.');
+      return;
+    }
+    if (!weightKg.trim() && !waistCm.trim() && !logNotes.trim() && !photoFile) {
+      setProgressError('Vui lòng nhập ít nhất Cân nặng, Vòng eo, Ghi chú hoặc đính kèm ảnh.');
+      return;
+    }
+
     setBusy(true);
     try {
       const fd = new FormData();
       fd.append('loggedAt', logDate);
-      if (weightKg) fd.append('weightKg', weightKg);
-      if (waistCm) fd.append('waistCm', waistCm);
-      fd.append('notes', logNotes);
+      if (weightKg.trim()) fd.append('weightKg', weightKg.trim());
+      if (waistCm.trim()) fd.append('waistCm', waistCm.trim());
+      fd.append('notes', logNotes.trim());
       if (photoFile) fd.append('photo', photoFile);
 
       const res = await fetch('/api/client/progress', { method: 'POST', body: fd });
@@ -108,11 +152,18 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
         setWaistCm('');
         setLogNotes('');
         setPhotoFile(null);
-        showToast('Đã lưu chỉ số tiến độ mới!');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        showToast('Đã lưu chỉ số tiến độ mới!', 'success');
         router.refresh();
       } else {
-        showToast(data.error || 'Không thể lưu tiến độ.');
+        const err = data.error || 'Không thể lưu tiến độ.';
+        setProgressError(err);
+        showToast(err, 'error');
       }
+    } catch {
+      const err = 'Lỗi kết nối khi lưu tiến độ.';
+      setProgressError(err);
+      showToast(err, 'error');
     } finally {
       setBusy(false);
     }
@@ -138,11 +189,18 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
       if (res.ok && data.ok) {
         setStrengthNotes('');
         setChallenges('');
-        showToast('Đã gửi Check-in tuần tới Thành Đạt thành công!');
+        showToast(
+          data.updated
+            ? 'Đã cập nhật báo cáo Check-in tuần này gửi tới Thành Đạt!'
+            : 'Đã gửi Check-in tuần tới Thành Đạt thành công!',
+          'success',
+        );
         router.refresh();
       } else {
-        showToast(data.error || 'Không thể gửi Check-in.');
+        showToast(data.error || 'Không thể gửi Check-in.', 'error');
       }
+    } catch {
+      showToast('Lỗi kết nối khi gửi Check-in.', 'error');
     } finally {
       setBusy(false);
     }
@@ -150,14 +208,35 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
 
   const handleTestimonialSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReviewError('');
+
+    if (reviewRole.trim().length < 2) {
+      const msg = 'Vui lòng nhập công việc hoặc vai trò của bạn (VD: Nhân viên văn phòng).';
+      setReviewError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    if (reviewContent.trim().length < 20) {
+      const msg = 'Chia sẻ tối thiểu 20 ký tự thực tế của bạn.';
+      setReviewError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    if (!reviewConsent) {
+      const msg = 'Bạn cần tích chọn xác nhận cho phép ProCoaching hiển thị chia sẻ công khai.';
+      setReviewError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await fetch('/api/client/testimonials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          authorRole: reviewRole,
-          content: reviewContent,
+          authorRole: reviewRole.trim(),
+          content: reviewContent.trim(),
           consentToPublish: reviewConsent,
         }),
       });
@@ -165,10 +244,17 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
       if (res.ok && data.ok) {
         setReviewContent('');
         setReviewConsent(false);
-        showToast('Cảm ơn bạn đã gửi chia sẻ thật! Thành Đạt sẽ xem và duyệt hiển thị.');
+        setReviewError('');
+        showToast('Cảm ơn bạn đã gửi chia sẻ thật! Thành Đạt sẽ xem và duyệt hiển thị.', 'success');
       } else {
-        showToast(data.error || 'Không thể gửi chia sẻ.');
+        const err = data.error || 'Không thể gửi chia sẻ.';
+        setReviewError(err);
+        showToast(err, 'error');
       }
+    } catch {
+      const err = 'Lỗi kết nối khi gửi chia sẻ.';
+      setReviewError(err);
+      showToast(err, 'error');
     } finally {
       setBusy(false);
     }
@@ -187,6 +273,11 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
       bundle.progressLogs
         .filter((l) => typeof l.waistCm === 'number')
         .map((l) => ({ date: l.loggedAt, value: l.waistCm as number })),
+    [bundle.progressLogs],
+  );
+
+  const reversedProgressLogs = useMemo(
+    () => [...bundle.progressLogs].reverse(),
     [bundle.progressLogs],
   );
 
@@ -222,10 +313,22 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
         </button>
       </div>
 
+      {/* Floating Toast luôn nằm trong tầm nhìn & phân biệt rõ xanh thành công vs đỏ lỗi (BUG-05) */}
       {toast ? (
-        <div className="p-3.5 rounded-2xl bg-slate-950 text-emerald-300 text-xs font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          {toast}
+        <div
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={`fixed bottom-5 right-5 left-5 sm:left-auto z-50 max-w-md p-4 rounded-2xl text-xs font-bold flex items-center gap-2.5 shadow-2xl border ${
+            toast.type === 'error'
+              ? 'bg-rose-600 text-white border-rose-500'
+              : 'bg-slate-950 text-emerald-300 border-slate-800'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          )}
+          <span>{toast.text}</span>
         </div>
       ) : null}
 
@@ -358,6 +461,8 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2.5">
                       <input
                         type="date"
+                        required
+                        min={todayVN}
                         value={newDateYmd}
                         onChange={(e) => setNewDateYmd(e.target.value)}
                         className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
@@ -401,6 +506,7 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
           <form
             onSubmit={handleAddProgress}
             className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4"
+            noValidate
           >
             <div className="font-extrabold text-base text-slate-950 flex items-center gap-2">
               <Activity className="w-5 h-5 text-emerald-600" />
@@ -411,23 +517,36 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
                 type="date"
                 required
                 value={logDate}
-                onChange={(e) => setLogDate(e.target.value)}
+                onChange={(e) => {
+                  setLogDate(e.target.value);
+                  if (progressError) setProgressError('');
+                }}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono"
               />
               <input
                 type="number"
                 step="0.1"
+                min={30}
+                max={250}
                 placeholder="Cân nặng sáng đói (kg)"
                 value={weightKg}
-                onChange={(e) => setWeightKg(e.target.value)}
+                onChange={(e) => {
+                  setWeightKg(e.target.value);
+                  if (progressError) setProgressError('');
+                }}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono"
               />
               <input
                 type="number"
                 step="0.1"
+                min={40}
+                max={200}
                 placeholder="Vòng eo ngang rốn (cm)"
                 value={waistCm}
-                onChange={(e) => setWaistCm(e.target.value)}
+                onChange={(e) => {
+                  setWaistCm(e.target.value);
+                  if (progressError) setProgressError('');
+                }}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono"
               />
             </div>
@@ -435,18 +554,36 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
               type="text"
               placeholder="Ghi chú (VD: cảm thấy người nhẹ hơn, ngủ đủ giấc...)"
               value={logNotes}
-              onChange={(e) => setLogNotes(e.target.value)}
+              onChange={(e) => {
+                setLogNotes(e.target.value);
+                if (progressError) setProgressError('');
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
             />
             <div className="text-xs text-slate-600">
               <label className="block font-bold mb-1">Ảnh tiến độ riêng tư (Tùy chọn, tối đa 5MB):</label>
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  setPhotoFile(e.target.files?.[0] || null);
+                  if (progressError) setProgressError('');
+                }}
                 className="text-xs"
               />
             </div>
+
+            {progressError ? (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{progressError}</span>
+              </div>
+            ) : null}
+
             <button
               type="submit"
               disabled={busy}
@@ -456,6 +593,45 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
               Lưu Chỉ Số Tiến Độ
             </button>
           </form>
+
+          {/* Lịch sử các lần ghi nhận tiến độ (BUG-15) */}
+          {reversedProgressLogs.length > 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-3">
+              <div className="text-sm font-extrabold text-slate-950">
+                Lịch Sử Ghi Nhận ({reversedProgressLogs.length})
+              </div>
+              <div className="divide-y divide-slate-100">
+                {reversedProgressLogs.map((item) => (
+                  <div
+                    key={item.id}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 font-mono">
+                        <span className="font-bold text-slate-900">{item.loggedAt}</span>
+                        {item.weightKg !== null ? (
+                          <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
+                            {item.weightKg} kg
+                          </span>
+                        ) : null}
+                        {item.waistCm !== null ? (
+                          <span className="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-800 font-bold">
+                            Eo {item.waistCm} cm
+                          </span>
+                        ) : null}
+                        {item.photoBlobKey ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 font-sans font-bold">
+                            <Camera className="w-3 h-3" /> Đã lưu ảnh riêng tư
+                          </span>
+                        ) : null}
+                      </div>
+                      {item.notes ? <p className="text-slate-600">{item.notes}</p> : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -604,6 +780,7 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
           <form
             onSubmit={handleTestimonialSubmit}
             className="bg-slate-950 text-white rounded-3xl p-6 space-y-4"
+            noValidate
           >
             <div className="font-extrabold text-base flex items-center gap-2 text-emerald-400">
               <MessageSquarePlus className="w-5 h-5" />
@@ -614,28 +791,49 @@ export function ClientPortalDashboard({ bundle }: ClientPortalDashboardProps) {
               required
               placeholder="Công việc / Vai trò (VD: Nhân viên IT / Sinh viên năm 3)"
               value={reviewRole}
-              onChange={(e) => setReviewRole(e.target.value)}
+              onChange={(e) => {
+                setReviewRole(e.target.value);
+                if (reviewError) setReviewError('');
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm text-white outline-none"
             />
             <textarea
               rows={3}
               required
-              placeholder="Chia sẻ trải nghiệm thực tế của bạn khi đồng hành 1:1 cùng Thành Đạt..."
+              minLength={20}
+              placeholder="Chia sẻ trải nghiệm thực tế của bạn (tối thiểu 20 ký tự) khi đồng hành 1:1 cùng Thành Đạt..."
               value={reviewContent}
-              onChange={(e) => setReviewContent(e.target.value)}
+              onChange={(e) => {
+                setReviewContent(e.target.value);
+                if (reviewError) setReviewError('');
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm text-white outline-none"
             />
             <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={reviewConsent}
-                onChange={(e) => setReviewConsent(e.target.checked)}
+                onChange={(e) => {
+                  setReviewConsent(e.target.checked);
+                  if (reviewError) setReviewError('');
+                }}
                 className="mt-0.5 accent-emerald-500"
               />
               <span>
                 Tôi xác nhận đây là trải nghiệm thật của mình và đồng ý cho ProCoaching hiển thị công khai trên website.
               </span>
             </label>
+
+            {reviewError ? (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-200 text-xs font-semibold flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+                <span>{reviewError}</span>
+              </div>
+            ) : null}
+
             <button
               type="submit"
               disabled={busy}

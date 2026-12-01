@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession } from '@/lib/admin-auth';
-import { isAllowedOrigin } from '@/lib/security';
+import { isAllowedOrigin, parseJsonBody } from '@/lib/security';
 import { normalizeVietnamesePhone, VIETNAMESE_PHONE_REGEX } from '@/lib/validation';
 import {
   convertLeadToClient,
@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json();
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
   const parsed = CreateClientSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

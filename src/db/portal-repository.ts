@@ -4,6 +4,7 @@ import { getDb } from './index';
 import {
   clientPlans,
   clients,
+  coachAvailability,
   enrollments,
   payments,
   progressLogs,
@@ -15,6 +16,7 @@ import {
 import { COACHING_TIERS } from '@/data/pt-profile';
 import {
   canRescheduleSession,
+  getVnDateParts,
   intervalsOverlap,
   SESSION_DURATION_MINUTES,
 } from '@/lib/booking-rules';
@@ -260,6 +262,44 @@ export async function rescheduleSessionByClient(params: {
       return { ok: false, error: rule.message };
     }
 
+    // Kiểm tra ngày mới không rơi vào ngày nghỉ (Chủ Nhật), trong giờ làm việc & không quá hạn gói (BUG-11)
+    const { ymd: newYmd, dayOfWeek, startDecimalHour } = getVnDateParts(newDate);
+    let isOpen = dayOfWeek !== 0;
+    let startHour = 6;
+    let endHour = 21;
+    try {
+      const [avail] = await db
+        .select()
+        .from(coachAvailability)
+        .where(eq(coachAvailability.dayOfWeek, dayOfWeek))
+        .limit(1);
+      if (avail) {
+        isOpen = avail.isOpen;
+        startHour = avail.startHour;
+        endHour = avail.endHour;
+      }
+    } catch {
+      // Dùng lịch mặc định Thứ 2 - Thứ 7
+    }
+    if (!isOpen) {
+      return {
+        ok: false,
+        error: 'Ngày bạn chọn là ngày nghỉ của Coach (Chủ Nhật). Vui lòng chọn Thứ 2 – Thứ 7.',
+      };
+    }
+    if (startDecimalHour < startHour || startDecimalHour + 1.5 > endHour + 0.01) {
+      return {
+        ok: false,
+        error: `Khung giờ mới nằm ngoài giờ mở lịch (${startHour}:00 – ${endHour}:00).`,
+      };
+    }
+    if (enr.expiresAt && newYmd > enr.expiresAt) {
+      return {
+        ok: false,
+        error: `Không thể dời buổi tập vượt quá hạn gói (${enr.expiresAt}).`,
+      };
+    }
+
     // Kiểm tra trùng khung giờ mới với các buổi khác
     const winStart = new Date(newDate.getTime() - 2 * 60 * 60 * 1000);
     const winEnd = new Date(newDate.getTime() + 2 * 60 * 60 * 1000);
@@ -399,10 +439,36 @@ export async function createWeeklyCheckinRecord(params: {
   adherenceScore: number;
   strengthNotes: string;
   challenges: string;
-}): Promise<{ ok: boolean; id?: string; error?: string }> {
+}): Promise<{ ok: boolean; id?: string; updated?: boolean; error?: string }> {
   const db = getDb();
   if (!db) return { ok: false, error: 'Database chưa sẵn sàng.' };
   try {
+    // Chống tạo trùng nhiều check-in cùng 1 ngày/tuần (BUG-14): nếu đã có thì cập nhật bản ghi đó
+    const existing = await db
+      .select({ id: weeklyCheckins.id })
+      .from(weeklyCheckins)
+      .where(
+        and(
+          eq(weeklyCheckins.clientId, params.clientId),
+          eq(weeklyCheckins.weekStartDate, params.weekStartDate),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      await db
+        .update(weeklyCheckins)
+        .set({
+          sleepHoursAvg: params.sleepHoursAvg,
+          energyScore: params.energyScore,
+          adherenceScore: params.adherenceScore,
+          strengthNotes: params.strengthNotes,
+          challenges: params.challenges,
+        })
+        .where(eq(weeklyCheckins.id, existing[0].id));
+      return { ok: true, id: existing[0].id, updated: true };
+    }
+
     const [created] = await db
       .insert(weeklyCheckins)
       .values({
@@ -415,7 +481,7 @@ export async function createWeeklyCheckinRecord(params: {
         challenges: params.challenges,
       })
       .returning({ id: weeklyCheckins.id });
-    return { ok: true, id: created.id };
+    return { ok: true, id: created.id, updated: false };
   } catch {
     return { ok: false, error: 'Không thể gửi check-in hàng tuần.' };
   }

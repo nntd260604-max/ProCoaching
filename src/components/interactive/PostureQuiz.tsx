@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { POSTURE_QUIZ_QUESTIONS } from '@/data/office-funnel';
@@ -10,33 +10,48 @@ import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
 
 export function PostureQuiz() {
   const { attachDiagnosticAndScroll } = useFunnel();
-  const [stepIdx, setStepIdx] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
+  const [locked, setLocked] = useState(false);
+  const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const total = POSTURE_QUIZ_QUESTIONS.length;
-  const isFinished = answers.length === total;
+  const isFinished = answers.length >= total;
+  const safeStepIdx = Math.min(answers.length, total - 1);
+  const currentQuestion = POSTURE_QUIZ_QUESTIONS[safeStepIdx];
+
+  useEffect(() => {
+    return () => {
+      if (lockTimerRef.current) {
+        clearTimeout(lockTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSelect = (optionIndex: number) => {
-    const next = [...answers, optionIndex];
-    setAnswers(next);
-    if (stepIdx < total - 1) {
-      setStepIdx((s) => s + 1);
-    }
+    if (locked || isFinished) return;
+    setLocked(true);
+    setAnswers((prev) => {
+      if (prev.length >= total) return prev;
+      return [...prev, optionIndex];
+    });
+    if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+    lockTimerRef.current = setTimeout(() => {
+      setLocked(false);
+    }, 240);
   };
 
   const handleReset = () => {
+    if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+    setLocked(false);
     setAnswers([]);
-    setStepIdx(0);
   };
 
   const evaluation = isFinished
     ? evaluatePostureQuiz(
-        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx]].score),
-        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx]].tag),
+        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx] ?? 0]?.score ?? 0),
+        POSTURE_QUIZ_QUESTIONS.map((q, idx) => q.options[answers[idx] ?? 0]?.tag ?? ''),
       )
     : null;
-
-  const currentQuestion = POSTURE_QUIZ_QUESTIONS[stepIdx];
 
   return (
     <Scroll3DSection id="test-tu-the" className="py-16 md:py-24 px-4 sm:px-6">
@@ -49,23 +64,26 @@ export function PostureQuiz() {
             <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
               Sàng Lọc Thói Quen Ngồi Văn Phòng 30s
             </span>
-            {answers.length > 0 ? (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Làm lại
-              </button>
-            ) : (
-              <span className="font-mono text-xs text-slate-400">
-                {stepIdx + 1} / {total}
-              </span>
-            )}
+            <div className="flex items-center gap-3 shrink-0">
+              {!isFinished ? (
+                <span className="font-mono text-xs text-slate-400">
+                  {safeStepIdx + 1} / {total}
+                </span>
+              ) : null}
+              {answers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Làm lại
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <AnimatePresence mode="wait">
-            {!isFinished ? (
+            {!isFinished && currentQuestion ? (
               <motion.div
                 key={currentQuestion.id}
                 initial={{ opacity: 0, y: 14 }}
@@ -83,8 +101,9 @@ export function PostureQuiz() {
                     <button
                       key={idx}
                       type="button"
+                      disabled={locked}
                       onClick={() => handleSelect(idx)}
-                      className="text-left p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400 text-sm text-slate-200 hover:text-white transition-all cursor-pointer"
+                      className="text-left p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/20 disabled:opacity-60 border border-white/10 hover:border-emerald-400 text-sm text-slate-200 hover:text-white transition-all cursor-pointer disabled:cursor-wait"
                     >
                       {opt.label}
                     </button>

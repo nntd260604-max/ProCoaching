@@ -46,6 +46,8 @@ export function HorizontalSloganBanner({
 
 /**
  * Hai dải Banner chạy DỌC hai bên mép Trái & Phải — chỉ hiển thị duy nhất "No Excuses - Just Lift"
+ * Lưu ý CSS writing-mode: vertical-rl khiến trục block là trục ngang -> phải dùng paddingTop/Bottom vật lý
+ * để tránh dính chữ giữa các vòng lặp (BUG-03).
  */
 export function VerticalSloganRails() {
   const verticalItems = Array.from({ length: 12 });
@@ -63,8 +65,12 @@ export function VerticalSloganRails() {
               {verticalItems.map((_, idx) => (
                 <span
                   key={idx}
-                  style={{ writingMode: 'vertical-rl' }}
-                  className="rotate-180 py-8 font-mono text-[11px] font-extrabold uppercase tracking-[0.25em] text-white shrink-0"
+                  style={{
+                    writingMode: 'vertical-rl',
+                    paddingTop: '2.25rem',
+                    paddingBottom: '2.25rem',
+                  }}
+                  className="rotate-180 block font-mono text-[11px] font-extrabold uppercase tracking-[0.25em] text-white shrink-0 whitespace-nowrap"
                 >
                   {PT_PROFILE.slogan}
                 </span>
@@ -85,8 +91,12 @@ export function VerticalSloganRails() {
               {verticalItems.map((_, idx) => (
                 <span
                   key={idx}
-                  style={{ writingMode: 'vertical-rl' }}
-                  className="py-8 font-mono text-[11px] font-extrabold uppercase tracking-[0.25em] text-white shrink-0"
+                  style={{
+                    writingMode: 'vertical-rl',
+                    paddingTop: '2.25rem',
+                    paddingBottom: '2.25rem',
+                  }}
+                  className="block font-mono text-[11px] font-extrabold uppercase tracking-[0.25em] text-white shrink-0 whitespace-nowrap"
                 >
                   {PT_PROFILE.slogan}
                 </span>

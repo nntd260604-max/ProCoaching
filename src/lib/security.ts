@@ -146,16 +146,47 @@ export function isAllowedOrigin(request: NextRequest): boolean {
   try {
     const originUrl = new URL(origin);
     const host = request.headers.get('host') || '';
-    if (originUrl.host === host) return true;
+    if (host && originUrl.host === host) return true;
     if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') return true;
-    if (originUrl.hostname.endsWith('.vercel.app')) return true;
 
-    const configuredSite = process.env.NEXT_PUBLIC_SITE_URL;
-    if (configuredSite && originUrl.host === new URL(configuredSite).host) return true;
+    const allowedHosts = [
+      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+      process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : undefined,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : undefined,
+    ];
+
+    for (const candidate of allowedHosts) {
+      if (!candidate) continue;
+      try {
+        if (originUrl.host === new URL(candidate).host) return true;
+      } catch {
+        // Bỏ qua biến URL sai định dạng
+      }
+    }
 
     return false;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Đọc JSON body an toàn cho Route Handler (trả null thay vì crash 500 khi JSON lỗi cú pháp)
+ */
+export async function parseJsonBody<T = Record<string, unknown>>(
+  request: NextRequest,
+): Promise<T | null> {
+  try {
+    const data = await request.json();
+    if (data && typeof data === 'object') {
+      return data as T;
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 

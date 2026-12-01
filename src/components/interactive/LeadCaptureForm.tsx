@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
@@ -10,6 +10,7 @@ import { useFunnel } from '@/context/FunnelContext';
 import { Scroll3DSection, Tilt3DCard } from '@/components/motion/Motion3D';
 import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
 import { trackConversionEvent } from '@/lib/analytics';
+import { normalizeVietnamesePhone, VIETNAMESE_PHONE_REGEX } from '@/lib/validation';
 
 interface LeadCaptureFormProps {
   defaultSegment?: 'office' | 'student';
@@ -32,11 +33,12 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
     message?: string;
     verifiedCode?: string;
   }>({ checking: false });
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (selectedSegment === 'office' || selectedSegment === 'student') {
@@ -95,13 +97,27 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setErrorMsg('');
+
+    const trimmedName = fullName.trim();
+    if (trimmedName.length < 2) {
+      setErrorMsg('Vui lòng nhập họ tên hoặc tên gọi của bạn (ít nhất 2 ký tự).');
+      return;
+    }
+
+    const normalizedPhone = normalizeVietnamesePhone(phone);
+    if (!VIETNAMESE_PHONE_REGEX.test(normalizedPhone)) {
+      setErrorMsg('Vui lòng nhập số điện thoại Zalo hợp lệ gồm 10 chữ số (VD: 0962708054).');
+      return;
+    }
 
     if (!consentGiven) {
       setErrorMsg('Vui lòng tích chọn đồng ý Chính sách bảo mật dữ liệu trước khi gửi.');
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -133,6 +149,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || 'Vui lòng kiểm tra lại thông tin đăng ký.');
+        submittingRef.current = false;
         setIsSubmitting(false);
         return;
       }
@@ -174,6 +191,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
       setErrorMsg(
         `Lỗi kết nối mạng. Bạn vui lòng bấm nhắn trực tiếp Zalo ${PT_PROFILE.displayPhone} bên dưới nhé!`,
       );
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -254,7 +272,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                   required
                   placeholder="Họ và tên của bạn *"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-medium text-slate-900"
                 />
               </div>
@@ -272,7 +293,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                   required
                   placeholder="Số điện thoại Zalo *"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-mono font-semibold text-slate-900"
                 />
               </div>
@@ -352,7 +376,7 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
                   <input
                     id="lead-promo"
                     type="text"
-                    placeholder="Mã giới thiệu / Mã ưu đãi (nếu có)"
+                    placeholder="Mã ưu đãi / giới thiệu"
                     value={promoCode}
                     onChange={(e) => {
                       setPromoCode(e.target.value.toUpperCase());
@@ -387,7 +411,10 @@ export function LeadCaptureForm({ defaultSegment = 'office' }: LeadCaptureFormPr
               <input
                 type="checkbox"
                 checked={consentGiven}
-                onChange={(e) => setConsentGiven(e.target.checked)}
+                onChange={(e) => {
+                  setConsentGiven(e.target.checked);
+                  if (errorMsg) setErrorMsg('');
+                }}
                 className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-emerald-600 shrink-0"
               />
               <span>

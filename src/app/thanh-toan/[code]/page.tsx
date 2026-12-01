@@ -17,7 +17,13 @@ export default async function VietQrPaymentPage(context: {
   params: Promise<{ code: string }>;
 }) {
   const { code } = await context.params;
-  const cleanCode = decodeURIComponent(code || '').toUpperCase().trim();
+  let decodedCode = code || '';
+  try {
+    decodedCode = decodeURIComponent(decodedCode);
+  } catch {
+    // Bỏ qua nếu URL chứa chuỗi phần trăm lỗi mã hóa
+  }
+  const cleanCode = decodedCode.toUpperCase().trim();
   const lookup = await getPublicPaymentByCode(cleanCode);
 
   if (!lookup.found || !lookup.data) {

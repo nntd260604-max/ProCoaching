@@ -16,6 +16,12 @@ import {
  */
 export function ScrollAmbient3D() {
   const prefersReduced = useReducedMotion();
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 120,
@@ -26,7 +32,7 @@ export function ScrollAmbient3D() {
   const orb1Y = useTransform(smoothProgress, [0, 1], ['0%', '60%']);
   const orb2Y = useTransform(smoothProgress, [0, 1], ['0%', '-50%']);
 
-  if (prefersReduced) {
+  if (!hydrated || prefersReduced) {
     return null;
   }
 
@@ -126,7 +132,12 @@ export function Tilt3DCard({
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
+  const [hydrated, setHydrated] = useState(false);
   const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const mouseX = useMotionValue(0.5);
   const mouseY = useMotionValue(0.5);
@@ -145,7 +156,7 @@ export function Tilt3DCard({
   const glareY = useTransform(mouseY, [0, 1], ['0%', '100%']);
   const glareBg = useMotionTemplate`radial-gradient(420px circle at ${glareX} ${glareY}, rgba(16, 185, 129, 0.14), transparent 65%)`;
 
-  if (prefersReduced) {
+  if (!hydrated || prefersReduced) {
     return <div className={`relative h-full ${className}`}>{children}</div>;
   }
 

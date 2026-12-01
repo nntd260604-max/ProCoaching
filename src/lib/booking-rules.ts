@@ -34,18 +34,52 @@ export const STANDARD_VN_SLOTS: { hour: number; minute: number; label: string }[
 ];
 
 /**
+ * Kiểm tra chuỗi ngày "YYYY-MM-DD" có tồn tại thật trên lịch hay không (chặn 2026-02-31, chuỗi rỗng...)
+ */
+export function isValidYmdDate(dateYmd: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return false;
+  const [y, m, d] = dateYmd.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  return (
+    check.getUTCFullYear() === y &&
+    check.getUTCMonth() === m - 1 &&
+    check.getUTCDate() === d
+  );
+}
+
+/**
  * Chuyển ngày "YYYY-MM-DD" + giờ/phút VN (UTC+7) thành đối tượng Date (UTC chuẩn)
  */
 export function buildVnDateTime(dateYmd: string, hourVN: number, minuteVN: number): Date {
+  if (!isValidYmdDate(dateYmd)) {
+    return new Date(Number.NaN);
+  }
   const [y, m, d] = dateYmd.split('-').map(Number);
   const utcMs = Date.UTC(y, m - 1, d, hourVN, minuteVN, 0) - VN_OFFSET_MS;
   return new Date(utcMs);
 }
 
 /**
+ * Trích xuất ngày YYYY-MM-DD, thứ trong tuần (0=CN..6=T7) và giờ bắt đầu theo giờ VN (UTC+7)
+ */
+export function getVnDateParts(date: Date): {
+  ymd: string;
+  dayOfWeek: number;
+  startDecimalHour: number;
+} {
+  const vn = new Date(date.getTime() + VN_OFFSET_MS);
+  const ymd = vn.toISOString().slice(0, 10);
+  const dayOfWeek = vn.getUTCDay();
+  const startDecimalHour = vn.getUTCHours() + vn.getUTCMinutes() / 60;
+  return { ymd, dayOfWeek, startDecimalHour };
+}
+
+/**
  * Lấy thứ trong tuần theo giờ Việt Nam (0 = Chủ Nhật ... 6 = Thứ 7)
  */
 export function getVnDayOfWeek(dateYmd: string): number {
+  if (!isValidYmdDate(dateYmd)) return -1;
   const [y, m, d] = dateYmd.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
 }
@@ -75,16 +109,17 @@ export function computeDaySlots(params: {
   bookedIntervals: BookedInterval[];
   now?: Date;
 }): SlotCandidate[] {
-  if (!params.isOpen) {
+  if (!params.isOpen || !isValidYmdDate(params.dateYmd)) {
     return [];
   }
 
   const nowMs = (params.now || new Date()).getTime();
   const minLeadTimeMs = 2 * 60 * 60 * 1000; // Đặt lịch tập thử trước ít nhất 2 tiếng
 
-  return STANDARD_VN_SLOTS.filter(
-    (s) => s.hour >= params.startHour && s.hour + 1.5 <= params.endHour + 0.01,
-  ).map((s) => {
+  return STANDARD_VN_SLOTS.filter((s) => {
+    const startDec = s.hour + s.minute / 60;
+    return startDec >= params.startHour && startDec + 1.5 <= params.endHour + 0.01;
+  }).map((s) => {
     const slotDate = buildVnDateTime(params.dateYmd, s.hour, s.minute);
     const slotMs = slotDate.getTime();
 

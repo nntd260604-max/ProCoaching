@@ -88,15 +88,24 @@ export function classifyAsianBmi(bmi: number): {
  * Tính toán BMR (Mifflin-St Jeor), TDEE, khóa sàn an toàn BMR và phân bổ Macro tham khảo
  */
 export function calculateScientificTdee(input: TdeeInput): TdeeResult {
-  const heightM = input.heightCm / 100;
-  const rawBmi = input.weightKg / (heightM * heightM);
+  // Khóa miền an toàn phòng vệ chia cho 0 / NaN / giá trị âm (BUG-17)
+  const safeAge = Number.isFinite(input.age) ? Math.min(90, Math.max(12, Math.round(input.age))) : 25;
+  const safeHeightCm = Number.isFinite(input.heightCm)
+    ? Math.min(230, Math.max(100, input.heightCm))
+    : 168;
+  const safeWeightKg = Number.isFinite(input.weightKg)
+    ? Math.min(250, Math.max(25, input.weightKg))
+    : 65;
+
+  const heightM = safeHeightCm / 100;
+  const rawBmi = safeWeightKg / (heightM * heightM);
   const bmi = Math.round(rawBmi * 10) / 10;
   const bmiInfo = classifyAsianBmi(bmi);
 
   const rawBmr =
     input.gender === 'male'
-      ? 10 * input.weightKg + 6.25 * input.heightCm - 5 * input.age + 5
-      : 10 * input.weightKg + 6.25 * input.heightCm - 5 * input.age - 161;
+      ? 10 * safeWeightKg + 6.25 * safeHeightCm - 5 * safeAge + 5
+      : 10 * safeWeightKg + 6.25 * safeHeightCm - 5 * safeAge - 161;
 
   const bmr = Math.round(rawBmr);
   const tdee = Math.round(rawBmr * input.activityMultiplier);
@@ -132,7 +141,7 @@ export function calculateScientificTdee(input: TdeeInput): TdeeResult {
 
   const proteinPerKg = input.goal === 'recomp' ? 2.0 : input.goal === 'fat-loss' ? 1.9 : 1.8;
   const effectiveWeightForProtein =
-    bmi >= 27 ? Math.round(23.5 * heightM * heightM) : input.weightKg;
+    bmi >= 27 ? Math.round(23.5 * heightM * heightM) : safeWeightKg;
 
   const proteinG = Math.round(effectiveWeightForProtein * proteinPerKg);
   const fatCalories = Math.round(rawTarget * 0.26);
@@ -153,7 +162,7 @@ export function calculateScientificTdee(input: TdeeInput): TdeeResult {
         : 'Tăng cơ';
 
   const stepNote = input.stepsLabel ? ` • Vận động: ${input.stepsLabel}` : '';
-  const recommendedSummary = `${input.gender === 'male' ? 'Nam' : 'Nữ'} ${input.age}t (${input.heightCm}cm, ${input.weightKg}kg${stepNote}) • BMI ${bmi} • BMR ${bmr} kcal • TDEE ${tdee} kcal -> Mục tiêu [${goalLabel}]: ${targetCalories} kcal/ngày (${proteinG}g P / ${carbsG}g C / ${fatG}g F)`;
+  const recommendedSummary = `${input.gender === 'male' ? 'Nam' : 'Nữ'} ${safeAge}t (${safeHeightCm}cm, ${safeWeightKg}kg${stepNote}) • BMI ${bmi} • BMR ${bmr} kcal • TDEE ${tdee} kcal -> Mục tiêu [${goalLabel}]: ${targetCalories} kcal/ngày (${proteinG}g P / ${carbsG}g C / ${fatG}g F)`;
 
   return {
     bmi,

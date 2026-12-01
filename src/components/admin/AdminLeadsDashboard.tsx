@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Calendar,
@@ -117,10 +117,12 @@ export function AdminLeadsDashboard({
   const [refreshing, setRefreshing] = useState(false);
   const [bootstrapping, setBootstrapping] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = (msg: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(msg);
-    setTimeout(() => setToast(null), 4000);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   };
 
   const handleRefreshAll = async () => {
@@ -194,6 +196,8 @@ export function AdminLeadsDashboard({
           ),
         );
         showToast('Đã lưu cập nhật hồ sơ.');
+      } else {
+        showToast(data.error || 'Không thể lưu cập nhật hồ sơ.');
       }
     } finally {
       setBusyId(null);
@@ -233,6 +237,9 @@ export function AdminLeadsDashboard({
       if (res.ok) {
         setLeads((prev) => prev.filter((item) => item.id !== id));
         showToast('Đã xóa hồ sơ khỏi danh sách.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Không thể xóa hồ sơ lúc này.');
       }
     } finally {
       setBusyId(null);

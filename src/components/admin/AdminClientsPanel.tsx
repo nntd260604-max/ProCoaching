@@ -218,13 +218,18 @@ export function AdminClientsPanel({ clients, onRefresh, onToast }: AdminClientsP
   const handleToggleVerifyCard = async (client: ClientWithDetails) => {
     setBusy(true);
     try {
-      await fetch(`/api/admin/clients/${client.id}`, {
+      const res = await fetch(`/api/admin/clients/${client.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studentCardVerified: !client.studentCardVerified }),
       });
-      onToast('Đã cập nhật trạng thái xác minh thẻ sinh viên.');
-      await onRefresh();
+      if (res.ok) {
+        onToast('Đã cập nhật trạng thái xác minh thẻ sinh viên.');
+        await onRefresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        onToast(data.error || 'Không thể cập nhật trạng thái thẻ sinh viên.');
+      }
     } finally {
       setBusy(false);
     }

@@ -19,6 +19,7 @@ import {
   canRescheduleSession,
   computeDaySlots,
   computePackageDates,
+  getVnDateParts,
   getVnDayOfWeek,
   intervalsOverlap,
   SESSION_DURATION_MINUTES,
@@ -242,6 +243,19 @@ export async function createDirectClient(input: {
   if (!db) return { ok: false, error: 'DATABASE_URL chưa được cấu hình.' };
 
   try {
+    const existing = await db
+      .select({ id: clients.id, fullName: clients.fullName })
+      .from(clients)
+      .where(eq(clients.phone, input.phone))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return {
+        ok: false,
+        error: `SĐT ${input.phone} đã thuộc hồ sơ học viên "${existing[0].fullName}". Vui lòng kiểm tra lại danh sách.`,
+      };
+    }
+
     const [created] = await db
       .insert(clients)
       .values({
@@ -567,6 +581,44 @@ export async function getAvailableSlotsForDate(dateYmd: string): Promise<{
   return { ok: true, slots, dayOfWeek, isOpen };
 }
 
+async function verifyCoachWorkingWindow(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  startsAt: Date,
+): Promise<{ ok: boolean; error?: string }> {
+  const { dayOfWeek, startDecimalHour } = getVnDateParts(startsAt);
+  let isOpen = dayOfWeek !== 0;
+  let startHour = 6;
+  let endHour = 21;
+
+  try {
+    const [availRow] = await db
+      .select()
+      .from(coachAvailability)
+      .where(eq(coachAvailability.dayOfWeek, dayOfWeek))
+      .limit(1);
+    if (availRow) {
+      isOpen = availRow.isOpen;
+      startHour = availRow.startHour;
+      endHour = availRow.endHour;
+    }
+  } catch {
+    // Dùng khung mặc định Thứ 2 – Thứ 7 (06:00 - 21:00)
+  }
+
+  if (!isOpen) {
+    return { ok: false, error: 'Ngày bạn chọn là ngày nghỉ của Coach (Chủ Nhật). Vui lòng chọn Thứ 2 – Thứ 7.' };
+  }
+
+  if (startDecimalHour < startHour || startDecimalHour + 1.5 > endHour + 0.01) {
+    return {
+      ok: false,
+      error: `Khung giờ nằm ngoài giờ mở lịch của Coach (${startHour}:00 – ${endHour}:00).`,
+    };
+  }
+
+  return { ok: true };
+}
+
 /**
  * P2.3: Khách đặt lịch tập thử / tư vấn 90 phút trực tiếp trên /dat-lich
  */
@@ -583,12 +635,34 @@ export async function createTrialBookingRecord(input: {
     return { ok: false, savedToDb: false, error: 'Thời gian đặt lịch không hợp lệ.' };
   }
 
+  // Chặn đặt lịch quá khứ hoặc sát giờ (< 2 tiếng) ở tầng server (BUG-11)
+  if (startsAt.getTime() < Date.now() + 2 * 60 * 60 * 1000) {
+    return {
+      ok: false,
+      savedToDb: false,
+      error: 'Khung giờ đặt lịch phải cách thời điểm hiện tại ít nhất 2 tiếng.',
+    };
+  }
+
   const db = getDb();
   if (!db) {
+    const { dayOfWeek, startDecimalHour } = getVnDateParts(startsAt);
+    if (dayOfWeek === 0 || startDecimalHour < 6 || startDecimalHour + 1.5 > 21.01) {
+      return {
+        ok: false,
+        savedToDb: false,
+        error: 'Khung giờ nằm ngoài lịch làm việc (Thứ 2 – Thứ 7, 06:00 – 21:00).',
+      };
+    }
     return { ok: true, savedToDb: false };
   }
 
   try {
+    const windowCheck = await verifyCoachWorkingWindow(db, startsAt);
+    if (!windowCheck.ok) {
+      return { ok: false, savedToDb: false, error: windowCheck.error };
+    }
+
     // Kiểm tra trùng khung giờ 90 phút
     const windowStart = new Date(startsAt.getTime() - 2 * 60 * 60 * 1000);
     const windowEnd = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
@@ -665,7 +739,11 @@ export async function createTrialBookingRecord(input: {
 
     return { ok: true, savedToDb: true, bookingId: booking?.id };
   } catch {
-    return { ok: true, savedToDb: false };
+    return {
+      ok: false,
+      savedToDb: false,
+      error: 'Không thể lưu lịch hẹn lúc này. Bạn vui lòng thử lại hoặc nhắn trực tiếp Zalo!',
+    };
   }
 }
 
@@ -771,8 +849,69 @@ export async function scheduleTrainingSession(params: {
     if (enr.status !== 'active') {
       return { ok: false, error: 'Gói tập chưa ở trạng thái hoạt động (cần xác nhận thanh toán trước).' };
     }
-    if (enr.sessionsUsed >= enr.sessionsTotal) {
-      return { ok: false, error: 'Gói tập này đã sử dụng hết toàn bộ số buổi.' };
+
+    const todayVN = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (enr.expiresAt && enr.expiresAt < todayVN) {
+      return { ok: false, error: `Gói tập này đã hết hạn sử dụng (${enr.expiresAt}).` };
+    }
+
+    // Đếm cả các buổi đang ở trạng thái scheduled để tránh xếp vượt quá tổng số buổi gói (BUG-11)
+    const scheduledRows = await db
+      .select({ id: trainingSessions.id })
+      .from(trainingSessions)
+      .where(
+        and(
+          eq(trainingSessions.enrollmentId, enr.id),
+          eq(trainingSessions.status, 'scheduled'),
+        ),
+      );
+
+    if (enr.sessionsUsed + scheduledRows.length >= enr.sessionsTotal) {
+      return {
+        ok: false,
+        error: `Gói tập đã dùng ${enr.sessionsUsed} và có sẵn ${scheduledRows.length} buổi đã xếp lịch (đủ ${enr.sessionsTotal}/${enr.sessionsTotal} buổi).`,
+      };
+    }
+
+    // Kiểm tra trùng khung giờ 90 phút với lịch tập / tập thử khác của Coach (BUG-11)
+    const winStart = new Date(startsAt.getTime() - 2 * 60 * 60 * 1000);
+    const winEnd = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+    const [otherSessions, otherTrials] = await Promise.all([
+      db
+        .select()
+        .from(trainingSessions)
+        .where(
+          and(
+            gte(trainingSessions.startsAt, winStart),
+            lte(trainingSessions.startsAt, winEnd),
+            inArray(trainingSessions.status, ['scheduled']),
+          ),
+        ),
+      db
+        .select()
+        .from(trialBookings)
+        .where(
+          and(
+            gte(trialBookings.startsAt, winStart),
+            lte(trialBookings.startsAt, winEnd),
+            inArray(trialBookings.status, ['pending', 'confirmed']),
+          ),
+        ),
+    ]);
+
+    const hasConflict = [...otherSessions, ...otherTrials].some((item) =>
+      intervalsOverlap(
+        startsAt.getTime(),
+        SESSION_DURATION_MINUTES,
+        item.startsAt.getTime(),
+        item.durationMinutes,
+      ),
+    );
+    if (hasConflict) {
+      return {
+        ok: false,
+        error: 'Khung giờ 90 phút này đã bị trùng với một buổi tập hoặc lịch hẹn thử khác!',
+      };
     }
 
     const [created] = await db
@@ -897,7 +1036,7 @@ export async function getDailyReminderDigest() {
     .toISOString()
     .slice(0, 10);
 
-  const [sessions24h, trials24h, activeEnrollments, allClients] = await Promise.all([
+  const [sessions24h, trials24h, allEnrollments, allClients] = await Promise.all([
     db
       .select()
       .from(trainingSessions)
@@ -920,12 +1059,13 @@ export async function getDailyReminderDigest() {
         ),
       )
       .orderBy(asc(trialBookings.startsAt)),
-    db.select().from(enrollments).where(eq(enrollments.status, 'active')),
+    db.select().from(enrollments),
     db.select().from(clients),
   ]);
 
   const cliMap = new Map(allClients.map((c) => [c.id, c]));
-  const enrMap = new Map(activeEnrollments.map((e) => [e.id, e]));
+  const enrMap = new Map(allEnrollments.map((e) => [e.id, e]));
+  const activeEnrollments = allEnrollments.filter((e) => e.status === 'active');
 
   const upcomingSessions = sessions24h.map((s) => {
     const enr = enrMap.get(s.enrollmentId);

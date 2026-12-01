@@ -70,6 +70,7 @@ export function buildVietQrImageUrl(params: {
  */
 export function extractTransferCodeFromDescription(description: string): string | null {
   if (!description) return null;
-  const match = description.toUpperCase().match(/\bPC[A-Z0-9]{6}\b/);
+  // Hỗ trợ cả nội dung có dấu cách, chấm hoặc gạch dưới dính liền (VD: NGUYENVANA_PC8K4M2A)
+  const match = description.toUpperCase().match(/(?<![A-Z0-9])PC[A-Z0-9]{6}(?![A-Z0-9])/);
   return match ? match[0] : null;
 }

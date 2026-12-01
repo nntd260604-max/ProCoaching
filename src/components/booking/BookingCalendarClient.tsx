@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Calendar, Clock, Loader2, MapPin, Send } from 'lucide-react';
@@ -8,6 +8,7 @@ import { COACHING_TIERS, PackageId, PT_PROFILE } from '@/data/pt-profile';
 import type { SlotCandidate } from '@/lib/booking-rules';
 import { TurnstileWidget } from '@/components/interactive/TurnstileWidget';
 import { trackConversionEvent } from '@/lib/analytics';
+import { normalizeVietnamesePhone, VIETNAMESE_PHONE_REGEX } from '@/lib/validation';
 
 const VN_DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -45,11 +46,12 @@ export function BookingCalendarClient() {
   const [segment, setSegment] = useState<'office' | 'student'>('office');
   const [packageId, setPackageId] = useState<PackageId>('goi-cuu-non');
   const [note, setNote] = useState('');
-  const [consentGiven, setConsentGiven] = useState(true);
+  const [consentGiven, setConsentGiven] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -76,10 +78,19 @@ export function BookingCalendarClient() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setErrorMsg('');
 
     if (!selectedSlot) {
       setErrorMsg('Vui lòng chọn 1 khung giờ trống 90 phút trước khi xác nhận.');
+      return;
+    }
+    if (fullName.trim().length < 2) {
+      setErrorMsg('Vui lòng nhập họ tên của bạn (ít nhất 2 ký tự).');
+      return;
+    }
+    if (!VIETNAMESE_PHONE_REGEX.test(normalizeVietnamesePhone(phone))) {
+      setErrorMsg('Vui lòng nhập số điện thoại Zalo 10 chữ số hợp lệ (VD: 0962708054).');
       return;
     }
     if (!consentGiven) {
@@ -87,6 +98,7 @@ export function BookingCalendarClient() {
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const res = await fetch('/api/bookings', {
@@ -108,6 +120,7 @@ export function BookingCalendarClient() {
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || 'Không thể đặt lịch lúc này.');
+        submittingRef.current = false;
         setSubmitting(false);
         return;
       }
@@ -142,6 +155,7 @@ export function BookingCalendarClient() {
       router.push('/cam-on');
     } catch {
       setErrorMsg(`Lỗi kết nối. Bạn vui lòng nhắn Zalo ${PT_PROFILE.displayPhone} nhé!`);
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -266,7 +280,10 @@ export function BookingCalendarClient() {
                   required
                   placeholder="Họ và tên của bạn *"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm"
                 />
               </div>
@@ -282,7 +299,10 @@ export function BookingCalendarClient() {
                   required
                   placeholder="Số điện thoại Zalo *"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-600 outline-none text-sm font-mono font-semibold"
                 />
               </div>
@@ -345,7 +365,10 @@ export function BookingCalendarClient() {
               <input
                 type="checkbox"
                 checked={consentGiven}
-                onChange={(e) => setConsentGiven(e.target.checked)}
+                onChange={(e) => {
+                  setConsentGiven(e.target.checked);
+                  if (errorMsg) setErrorMsg('');
+                }}
                 className="mt-0.5 w-4 h-4 accent-emerald-600 shrink-0"
               />
               <span>

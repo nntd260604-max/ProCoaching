@@ -166,6 +166,30 @@ export function AdminGrowthPanel({
     }
   };
 
+  const handleTogglePromoActive = async (promo: AdminPromoItem) => {
+    setBusyId(`promo:${promo.code}`);
+    try {
+      const res = await fetch('/api/admin/promos', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: promo.code, active: !promo.active }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        onToast(
+          !promo.active
+            ? `Đã kích hoạt lại mã ${promo.code}!`
+            : `Đã tạm ngưng mã ${promo.code}.`,
+        );
+        await onRefresh();
+      } else {
+        onToast(data.error || 'Không thể cập nhật trạng thái mã ưu đãi.');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const copyCode = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
@@ -417,7 +441,8 @@ export function AdminGrowthPanel({
                 type="number"
                 required
                 min={1}
-                placeholder="Giá trị giảm"
+                max={discountType === 'percent' ? 50 : 2000000}
+                placeholder={discountType === 'percent' ? 'Giảm % (1-50)' : 'Giảm tiền (VNĐ)'}
                 value={discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs outline-none"
@@ -467,6 +492,11 @@ export function AdminGrowthPanel({
                           ? `-${Math.min(50, p.discountValue)}%`
                           : `-${p.discountValue.toLocaleString('vi-VN')}đ`}
                       </span>
+                      {!p.active ? (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold text-[10px]">
+                          Tạm ngưng
+                        </span>
+                      ) : null}
                     </div>
                     {p.description ? (
                       <div className="text-[11px] text-slate-500 mt-0.5">{p.description}</div>
@@ -477,6 +507,18 @@ export function AdminGrowthPanel({
                       Dùng {p.usedCount}/{p.maxUses}
                       {p.expiresAt ? ` • HSD ${p.expiresAt}` : ''}
                     </span>
+                    <button
+                      type="button"
+                      disabled={busyId === `promo:${p.code}`}
+                      onClick={() => handleTogglePromoActive(p)}
+                      className={`px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                        p.active
+                          ? 'bg-amber-50 border-amber-200 text-amber-800'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                    >
+                      {p.active ? 'Tạm ngưng' : 'Kích hoạt'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => copyCode(p.code)}

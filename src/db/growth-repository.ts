@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { getDb } from './index';
 import { leads, promoCodes } from './schema';
 
@@ -130,17 +130,41 @@ export async function validatePromoCode(codeRaw: string): Promise<{
   }
 }
 
-export async function incrementPromoCodeUse(codeRaw: string): Promise<void> {
+export async function incrementPromoCodeUse(codeRaw: string): Promise<boolean> {
   const db = getDb();
   const code = codeRaw.trim().toUpperCase();
-  if (!db || !code) return;
+  if (!db || !code) return false;
   try {
-    await db
+    // Atomic increment chỉ cộng khi active=true và usedCount < maxUses (chống race condition BUG-13)
+    const updated = await db
       .update(promoCodes)
       .set({ usedCount: sql`${promoCodes.usedCount} + 1` })
-      .where(eq(promoCodes.code, code));
+      .where(
+        and(
+          eq(promoCodes.code, code),
+          eq(promoCodes.active, true),
+          lt(promoCodes.usedCount, promoCodes.maxUses),
+        ),
+      )
+      .returning({ code: promoCodes.code });
+    return updated.length > 0;
   } catch {
-    // Bỏ qua nếu mã không tồn tại
+    return false;
+  }
+}
+
+export async function togglePromoCodeActive(
+  codeRaw: string,
+  active: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const db = getDb();
+  if (!db) return { ok: false, error: 'Database chưa được kết nối.' };
+  const code = codeRaw.trim().toUpperCase();
+  try {
+    await db.update(promoCodes).set({ active }).where(eq(promoCodes.code, code));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Không thể cập nhật trạng thái mã ưu đãi.' };
   }
 }
 

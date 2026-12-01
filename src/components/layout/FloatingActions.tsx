@@ -1,14 +1,17 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CalendarCheck, MessageCircle } from 'lucide-react';
 import { PT_PROFILE } from '@/data/pt-profile';
 
+const FUNNEL_PATHS = new Set(['/', '/dan-van-phong', '/sinh-vien']);
+
 export function FloatingActions() {
   const pathname = usePathname();
 
-  // Không hiện thanh nổi ở trang Cảm ơn để tránh trùng nút chính
+  // Không hiện thanh nổi ở trang Cảm ơn, Chính sách bảo mật, Admin, Cổng Học Viên & VietQR
   if (
     pathname === '/cam-on' ||
     pathname === '/chinh-sach-bao-mat' ||
@@ -20,6 +23,7 @@ export function FloatingActions() {
   }
 
   const zaloUrl = `https://zalo.me/${PT_PROFILE.zaloPhone}`;
+  const ctaHref = FUNNEL_PATHS.has(pathname) ? '#dang-ky-tu-van' : '/#dang-ky-tu-van';
 
   return (
     <>
@@ -34,13 +38,13 @@ export function FloatingActions() {
           <MessageCircle className="w-4 h-4" />
           Chat Zalo {PT_PROFILE.shortName}
         </a>
-        <a
-          href="#dang-ky-tu-van"
+        <Link
+          href={ctaHref}
           className="inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 hover:bg-emerald-700 text-white text-sm font-bold shadow-lg shadow-slate-900/25 transition-all"
         >
           <CalendarCheck className="w-4 h-4 text-emerald-400" />
           Đặt Lịch Tư Vấn 1:1
-        </a>
+        </Link>
       </div>
 
       {/* Mobile Thumb-Zone Sticky Action Bar */}
@@ -55,13 +59,13 @@ export function FloatingActions() {
             <MessageCircle className="w-4 h-4 shrink-0" />
             Nhắn Zalo
           </a>
-          <a
-            href="#dang-ky-tu-van"
+          <Link
+            href={ctaHref}
             className="col-span-7 py-3 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
           >
             <CalendarCheck className="w-4 h-4 shrink-0" />
             Đăng Ký Tư Vấn 1:1
-          </a>
+          </Link>
         </div>
       </div>
     </>

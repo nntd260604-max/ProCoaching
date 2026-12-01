@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientSession } from '@/lib/client-auth';
-import { isAllowedOrigin } from '@/lib/security';
+import { checkRateLimit, isAllowedOrigin, parseJsonBody } from '@/lib/security';
+import { isValidYmdDate } from '@/lib/booking-rules';
 import { createWeeklyCheckinRecord, getClientPortalBundle } from '@/db/portal-repository';
 import { escapeHtml, sendRawTelegramHtml } from '@/lib/notifications';
 
 const CheckinSchema = z.object({
-  weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weekStartDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidYmdDate, 'Ngày check-in không hợp lệ.'),
   sleepHoursAvg: z.number().min(2).max(14),
   energyScore: z.number().int().min(1).max(5),
   adherenceScore: z.number().int().min(1).max(5),
@@ -24,7 +28,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json();
+  const rl = await checkRateLimit(`client_checkin:${session.clientId}`, 5, 600);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: 'Bạn đã gửi check-in quá nhiều lần liên tiếp. Vui lòng thử lại sau ít phút.' },
+      { status: 429 },
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
+
   const parsed = CheckinSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -46,7 +62,7 @@ export async function POST(request: NextRequest) {
   const clientName = bundle?.client.fullName || session.phone;
 
   const tgMsg = [
-    `<b>📝 CHECK-IN HÀNG TUẦN MỚI TỪ HỌC VIÊN</b>`,
+    `<b>📝 CHECK-IN HÀNG TUẦN ${res.updated ? '(CẬP NHẬT)' : 'MỚI'} TỪ HỌC VIÊN</b>`,
     `━━━━━━━━━━━━━━━━━━`,
     `• <b>Học viên:</b> ${escapeHtml(clientName)} (<code>${escapeHtml(session.phone)}</code>)`,
     `• <b>Tuần:</b> ${escapeHtml(parsed.data.weekStartDate)}`,
@@ -59,5 +75,5 @@ export async function POST(request: NextRequest) {
     .join('\n');
 
   await sendRawTelegramHtml(tgMsg);
-  return NextResponse.json({ ok: true, id: res.id });
+  return NextResponse.json({ ok: true, id: res.id, updated: Boolean(res.updated) });
 }

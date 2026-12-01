@@ -5,8 +5,10 @@ import {
   checkRateLimit,
   getClientIp,
   isAllowedOrigin,
+  parseJsonBody,
   verifyTurnstileToken,
 } from '@/lib/security';
+import { isValidYmdDate } from '@/lib/booking-rules';
 import {
   createTrialBookingRecord,
   getAvailableSlotsForDate,
@@ -36,9 +38,9 @@ const CreateBookingSchema = z.object({
 
 export async function GET(request: NextRequest) {
   const dateParam = request.nextUrl.searchParams.get('date') || '';
-  if (!DateParamSchema.safeParse(dateParam).success) {
+  if (!DateParamSchema.safeParse(dateParam).success || !isValidYmdDate(dateParam)) {
     return NextResponse.json(
-      { ok: false, error: 'Thiếu hoặc sai định dạng tham số ngày (YYYY-MM-DD).' },
+      { ok: false, error: 'Thiếu hoặc sai ngày hợp lệ (YYYY-MM-DD).' },
       { status: 400 },
     );
   }
@@ -62,8 +64,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rawBody = await request.json();
-    if (rawBody && typeof rawBody.websiteUrl === 'string' && rawBody.websiteUrl.trim()) {
+    const rawBody = await parseJsonBody(request);
+    if (!rawBody) {
+      return NextResponse.json(
+        { ok: false, error: 'Dữ liệu đặt lịch không đúng định dạng JSON.' },
+        { status: 400 },
+      );
+    }
+    if (typeof rawBody.websiteUrl === 'string' && rawBody.websiteUrl.trim()) {
       return NextResponse.json({ ok: true, delivered: true });
     }
 

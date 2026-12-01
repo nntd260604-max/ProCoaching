@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDailyReminderDigest } from '@/db/operations-repository';
 import { escapeHtml, sendRawTelegramHtml } from '@/lib/notifications';
@@ -6,10 +7,15 @@ import { isZaloZnsConfigured, sendZaloZnsReminder } from '@/lib/zalo-zns';
 function isAuthorizedCron(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) {
-    // Cho phép chạy từ Vercel Cron nội bộ khi chưa đặt CRON_SECRET, nhưng khóa nếu gọi từ ngoài không có header
-    return request.headers.get('x-vercel-cron') === '1';
+    // Fail-closed: từ chối hoàn toàn nếu chưa thiết lập CRON_SECRET để tránh spam Telegram / đốt phí ZNS (BUG-10)
+    return false;
   }
-  return request.headers.get('authorization') === `Bearer ${secret}`;
+
+  const expected = `Bearer ${secret}`;
+  const provided = request.headers.get('authorization')?.trim() || '';
+  const bufA = Buffer.from(provided, 'utf8');
+  const bufB = Buffer.from(expected, 'utf8');
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
 export async function GET(request: NextRequest) {

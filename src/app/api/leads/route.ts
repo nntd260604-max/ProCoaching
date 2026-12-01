@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   getClientIp,
   isAllowedOrigin,
+  parseJsonBody,
   verifyTurnstileToken,
 } from '@/lib/security';
 
@@ -34,10 +35,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rawBody = await request.json();
+    const rawBody = await parseJsonBody(request);
+    if (!rawBody) {
+      return NextResponse.json(
+        { ok: false, error: 'Dữ liệu đăng ký không đúng định dạng JSON.' },
+        { status: 400 },
+      );
+    }
 
     // Bẫy Honeypot chống bot tự động
-    if (rawBody && typeof rawBody.websiteUrl === 'string' && rawBody.websiteUrl.trim().length > 0) {
+    if (typeof rawBody.websiteUrl === 'string' && rawBody.websiteUrl.trim().length > 0) {
       return NextResponse.json({ ok: true, delivered: true });
     }
 
@@ -53,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: turnstile.error }, { status: 400 });
     }
 
-    // Kiểm tra mã ưu đãi / giới thiệu nếu khách nhập (P4.5)
+    // Kiểm tra & giữ lượt mã ưu đãi theo kiểu atomic (chống race condition vượt maxUses BUG-13)
     let verifiedPromoCode = parsed.data.promoCodeUsed;
     if (verifiedPromoCode && isDatabaseConfigured()) {
       const promoCheck = await validatePromoCode(verifiedPromoCode);
@@ -64,16 +71,19 @@ export async function POST(request: NextRequest) {
         );
       }
       verifiedPromoCode = promoCheck.code || verifiedPromoCode;
+      const claimed = await incrementPromoCodeUse(verifiedPromoCode);
+      if (!claimed) {
+        return NextResponse.json(
+          { ok: false, error: 'Mã ưu đãi vừa hết lượt sử dụng. Bạn có thể bỏ trống mã để tiếp tục đăng ký.' },
+          { status: 400 },
+        );
+      }
     }
 
     const leadData = { ...parsed.data, promoCodeUsed: verifiedPromoCode };
 
     // Bước 1: Ghi vào Postgres Database trước (nguồn sự thật bền vững số 1)
     const dbResult = await createLeadInDb(leadData);
-
-    if (dbResult.status === 'saved' && verifiedPromoCode) {
-      await incrementPromoCodeUse(verifiedPromoCode);
-    }
 
     // Bước 2: Gửi thông báo song song Telegram + Google Sheets (bản sao phụ)
     const notifyResult = await dispatchLeadNotifications(leadData);

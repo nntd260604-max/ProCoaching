@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getAdminSession } from '@/lib/admin-auth';
 import { LEAD_STATUSES } from '@/db/schema';
 import { deleteLeadInDb, updateLeadInDb } from '@/db/leads-repository';
-import { isAllowedOrigin } from '@/lib/security';
+import { isAllowedOrigin, parseJsonBody } from '@/lib/security';
 
 const UuidSchema = z.string().uuid('Mã hồ sơ không hợp lệ.');
 
@@ -30,7 +30,10 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: 'ID không hợp lệ.' }, { status: 400 });
   }
 
-  const body = await request.json();
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
   const parsed = UpdateLeadSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

@@ -299,8 +299,12 @@ export async function listLeadsFromDb(limit = 200): Promise<{
       .limit(limit);
     return { ok: true, rows };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const missingTable = msg.includes('does not exist') || msg.includes('42P01');
+    const errObj = err as { message?: string; cause?: { message?: string; code?: string } };
+    const combined = `${errObj?.message || ''} ${errObj?.cause?.message || ''} ${errObj?.cause?.code || ''}`;
+    const missingTable =
+      combined.includes('does not exist') ||
+      combined.includes('42P01') ||
+      errObj?.cause?.code === '42P01';
     return {
       ok: false,
       rows: [],

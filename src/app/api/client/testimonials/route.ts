@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientSession } from '@/lib/client-auth';
-import { isAllowedOrigin } from '@/lib/security';
+import { checkRateLimit, isAllowedOrigin, parseJsonBody } from '@/lib/security';
 import { getClientPortalBundle, submitRealTestimonial } from '@/db/portal-repository';
 
 const TestimonialSchema = z.object({
@@ -22,7 +22,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json();
+  const rl = await checkRateLimit(`client_testimonial:${session.clientId}`, 3, 3600);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: 'Bạn đã gửi chia sẻ gần đây. Vui lòng thử lại sau nhé!' },
+      { status: 429 },
+    );
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
+
   const parsed = TestimonialSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarPlus, Check, Clock, MessageCircle, XCircle } from 'lucide-react';
 import type { ClientWithDetails, SessionWithClient } from '@/db/operations-repository';
-import { STANDARD_VN_SLOTS, buildVnDateTime } from '@/lib/booking-rules';
+import { STANDARD_VN_SLOTS, buildVnDateTime, isValidYmdDate } from '@/lib/booking-rules';
 
 export interface SerializedTrialBooking {
   id: string;
@@ -59,8 +59,18 @@ export function AdminSchedulePanel({
       return;
     }
 
+    if (!isValidYmdDate(dateYmd)) {
+      onToast('Vui lòng chọn ngày xếp lịch hợp lệ (YYYY-MM-DD).');
+      return;
+    }
+
     const slot = STANDARD_VN_SLOTS[slotIdx] || STANDARD_VN_SLOTS[0];
-    const startsAtIso = buildVnDateTime(dateYmd, slot.hour, slot.minute).toISOString();
+    const targetDate = buildVnDateTime(dateYmd, slot.hour, slot.minute);
+    if (Number.isNaN(targetDate.getTime())) {
+      onToast('Ngày hoặc khung giờ không hợp lệ.');
+      return;
+    }
+    const startsAtIso = targetDate.toISOString();
 
     setBusy(true);
     try {
@@ -131,6 +141,9 @@ export function AdminSchedulePanel({
       if (res.ok) {
         onToast('Đã cập nhật lịch hẹn tập thử.');
         await onRefresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        onToast(data.error || 'Không thể cập nhật lịch hẹn tập thử.');
       }
     } finally {
       setBusy(false);
@@ -156,7 +169,7 @@ export function AdminSchedulePanel({
         </h2>
         {trialBookings.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 text-xs text-slate-500">
-            Chưa có khách nào đặt khung giờ trên `/dat-lich`.
+            Chưa có khách nào đặt khung giờ trên <code className="font-mono font-bold text-slate-700">/dat-lich</code>.
           </div>
         ) : (
           <div className="space-y-3">

@@ -55,9 +55,25 @@ export async function POST(request: NextRequest) {
         nestedData?.description ||
         '',
     );
-    const rawAmount = Number(
-      payload.transferAmount ?? payload.amount ?? nestedData?.amount ?? 0,
-    );
+    const rawAmountInput = payload.transferAmount ?? payload.amount ?? nestedData?.amount;
+    if (
+      rawAmountInput === undefined ||
+      rawAmountInput === null ||
+      (typeof rawAmountInput === 'string' && rawAmountInput.trim() === '')
+    ) {
+      return NextResponse.json(
+        { ok: false, error: 'Thiếu số tiền chuyển khoản trong webhook.' },
+        { status: 400 },
+      );
+    }
+
+    const rawAmount = Number(rawAmountInput);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+      return NextResponse.json(
+        { ok: false, error: 'Số tiền chuyển khoản trong webhook không hợp lệ.' },
+        { status: 400 },
+      );
+    }
 
     const transferCode = extractTransferCodeFromDescription(rawDescription);
     if (!transferCode) {
@@ -66,7 +82,7 @@ export async function POST(request: NextRequest) {
 
     const confirmed = await confirmPaymentByCode({
       transferCode,
-      receivedAmountVnd: Number.isFinite(rawAmount) ? rawAmount : undefined,
+      receivedAmountVnd: Math.round(rawAmount),
     });
 
     if (!confirmed.ok) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getClientSession } from '@/lib/client-auth';
-import { isAllowedOrigin } from '@/lib/security';
+import { isAllowedOrigin, parseJsonBody } from '@/lib/security';
 import { rescheduleSessionByClient } from '@/db/portal-repository';
 import { escapeHtml, sendRawTelegramHtml } from '@/lib/notifications';
 
@@ -27,7 +27,10 @@ export async function POST(
     return NextResponse.json({ ok: false, error: 'ID buổi tập không hợp lệ.' }, { status: 400 });
   }
 
-  const body = await request.json();
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
+  }
   const parsed = RescheduleSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'Thời gian mới không hợp lệ.' }, { status: 400 });
