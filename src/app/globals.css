@@ -90,17 +90,9 @@ input[type="range"] {
   animation: marquee-down 26s linear infinite;
 }
 
-/* Tôn trọng người dùng bật chế độ giảm chuyển động trên hệ điều hành */
+/* Giữ banner "No Excuses - Just Lift" luôn chạy mượt kể cả khi Windows bật tiết kiệm pin / tắt Animation effects */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .animate-marquee-left,
-  .animate-marquee-right,
-  .animate-marquee-up,
-  .animate-marquee-down {
-    animation: none !important;
-    will-change: auto;
   }
 }
