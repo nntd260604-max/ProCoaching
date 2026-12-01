@@ -5,17 +5,16 @@ import {
   motion,
   useMotionTemplate,
   useMotionValue,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
 } from 'motion/react';
 
 /**
- * Thanh tiến trình cuộn mượt + Không gian nền 3D (chỉ bật blur nặng trên màn hình lớn & khi không bật reduced-motion)
+ * Thanh tiến trình cuộn ánh sáng Neon + Quả cầu ánh sáng nền Parallax 3D.
+ * Luôn bật sau khi hydrate (an toàn 100% không bao giờ gây lỗi React Hydration #418).
  */
 export function ScrollAmbient3D() {
-  const prefersReduced = useReducedMotion();
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -25,14 +24,14 @@ export function ScrollAmbient3D() {
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 120,
-    damping: 28,
+    damping: 26,
     restDelta: 0.001,
   });
 
-  const orb1Y = useTransform(smoothProgress, [0, 1], ['0%', '60%']);
-  const orb2Y = useTransform(smoothProgress, [0, 1], ['0%', '-50%']);
+  const orb1Y = useTransform(smoothProgress, [0, 1], ['0%', '65%']);
+  const orb2Y = useTransform(smoothProgress, [0, 1], ['0%', '-55%']);
 
-  if (!hydrated || prefersReduced) {
+  if (!hydrated) {
     return null;
   }
 
@@ -40,18 +39,17 @@ export function ScrollAmbient3D() {
     <>
       <motion.div
         style={{ scaleX: smoothProgress }}
-        className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-500 origin-left z-[60]"
+        className="fixed top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 origin-left z-[60] shadow-[0_0_12px_rgba(16,185,129,0.75)]"
       />
 
-      {/* Ẩn hiệu ứng blur-3xl trên điện thoại để tiết kiệm pin & GPU */}
       <div className="hidden md:block fixed inset-0 pointer-events-none -z-10 overflow-hidden">
         <motion.div
           style={{ y: orb1Y }}
-          className="absolute -top-32 -right-32 w-[26rem] h-[26rem] rounded-full bg-emerald-400/10 blur-3xl"
+          className="absolute -top-32 -right-32 w-[28rem] h-[28rem] rounded-full bg-emerald-400/12 blur-3xl animate-aurora"
         />
         <motion.div
           style={{ y: orb2Y }}
-          className="absolute bottom-[-8rem] -left-32 w-[24rem] h-[24rem] rounded-full bg-sky-400/10 blur-3xl"
+          className="absolute bottom-[-8rem] -left-32 w-[26rem] h-[26rem] rounded-full bg-sky-400/12 blur-3xl animate-aurora"
         />
       </div>
     </>
@@ -59,8 +57,8 @@ export function ScrollAmbient3D() {
 }
 
 /**
- * Khung Section 3D: Render SSR ở opacity = 1 để mạng 4G chậm vẫn đọc rõ ngay lập tức,
- * chỉ kích hoạt hiệu ứng nghiêng không gian 3D sau khi trình duyệt đã hydrate và không bật reduced-motion.
+ * Khung Section Portfolio 3D: Render SSR ở opacity = 1 để đọc ngay lập tức,
+ * sau hydrate tự kích hoạt hiệu ứng cuộn nghiêng chiều sâu 3D mượt mà.
  */
 export function Scroll3DSection({
   children,
@@ -72,7 +70,6 @@ export function Scroll3DSection({
   id?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const prefersReduced = useReducedMotion();
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -81,20 +78,20 @@ export function Scroll3DSection({
 
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start 0.95', 'end 0.05'],
+    offset: ['start 0.96', 'end 0.04'],
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 115,
+    stiffness: 120,
     damping: 26,
     mass: 0.35,
   });
 
-  const rotateX = useTransform(smooth, [0, 0.22, 0.78, 1], [14, 0, 0, -12]);
-  const scale = useTransform(smooth, [0, 0.22, 0.78, 1], [0.95, 1, 1, 0.95]);
-  const y = useTransform(smooth, [0, 0.22, 0.78, 1], [40, 0, 0, -32]);
+  const rotateX = useTransform(smooth, [0, 0.2, 0.82, 1], [10, 0, 0, -8]);
+  const scale = useTransform(smooth, [0, 0.2, 0.82, 1], [0.965, 1, 1, 0.97]);
+  const y = useTransform(smooth, [0, 0.2, 0.82, 1], [32, 0, 0, -24]);
 
-  if (!hydrated || prefersReduced) {
+  if (!hydrated) {
     return (
       <section id={id} ref={ref} className={className}>
         <div>{children}</div>
@@ -119,7 +116,7 @@ export function Scroll3DSection({
 }
 
 /**
- * Thẻ 3D nghiêng theo góc di chuột (tự tắt khi bật reduced-motion)
+ * Thẻ 3D nghiêng theo góc di chuột + Hiệu ứng đèn rọi ánh sáng (Spotlight Glare) mượt mà
  */
 export function Tilt3DCard({
   children,
@@ -131,7 +128,6 @@ export function Tilt3DCard({
   intensity?: number;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const prefersReduced = useReducedMotion();
   const [hydrated, setHydrated] = useState(false);
   const [hovered, setHovered] = useState(false);
 
@@ -142,7 +138,7 @@ export function Tilt3DCard({
   const mouseX = useMotionValue(0.5);
   const mouseY = useMotionValue(0.5);
 
-  const springConfig = { stiffness: 220, damping: 22, mass: 0.4 };
+  const springConfig = { stiffness: 230, damping: 22, mass: 0.4 };
   const rotateX = useSpring(
     useTransform(mouseY, [0, 1], [intensity, -intensity]),
     springConfig,
@@ -154,9 +150,9 @@ export function Tilt3DCard({
 
   const glareX = useTransform(mouseX, [0, 1], ['0%', '100%']);
   const glareY = useTransform(mouseY, [0, 1], ['0%', '100%']);
-  const glareBg = useMotionTemplate`radial-gradient(420px circle at ${glareX} ${glareY}, rgba(16, 185, 129, 0.14), transparent 65%)`;
+  const glareBg = useMotionTemplate`radial-gradient(460px circle at ${glareX} ${glareY}, rgba(16, 185, 129, 0.18), rgba(6, 182, 212, 0.06) 45%, transparent 70%)`;
 
-  if (!hydrated || prefersReduced) {
+  if (!hydrated) {
     return <div className={`relative h-full ${className}`}>{children}</div>;
   }
 
@@ -212,5 +208,30 @@ export function DepthLayer({
     <div style={{ transform: `translateZ(${depth}px)` }} className={className}>
       {children}
     </div>
+  );
+}
+
+/**
+ * Hiệu ứng xuất hiện mượt kiểu Editorial Portfolio (trượt lên + mờ sang nét khi cuộn tới)
+ */
+export function RevealOnScroll({
+  children,
+  delay = 0,
+  className = '',
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 26 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 }
